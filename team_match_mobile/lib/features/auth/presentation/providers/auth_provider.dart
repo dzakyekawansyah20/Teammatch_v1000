@@ -55,9 +55,14 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       _currentUser = await _authRepository.login(email, password);
-      _currentProfile = await _profileRepository.getProfileById(
-        _currentUser!.studentProfileId,
-      );
+
+      try {
+        _currentProfile = await _profileRepository.getProfileById(
+          _currentUser!.studentProfileId,
+        );
+      } catch (_) {
+        _currentProfile = null;
+      }
       _isLoading = false;
       notifyListeners();
       return true;

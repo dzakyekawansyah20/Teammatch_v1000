@@ -24,12 +24,22 @@ class UserAccount {
   }
 
   factory UserAccount.fromJson(Map<String, dynamic> json) {
+    final userId = json['id'].toString();
+
     return UserAccount(
-      id: json['id'] as String,
-      email: json['email'] as String,
-      studentProfileId: json['student_profile_id'] as String,
-      role: json['role'] as String? ?? 'student',
-      createdAt: DateTime.parse(json['created_at'] as String),
+      // ID asli dari PostgreSQL
+      id: userId,
+
+      email: json['email']?.toString() ?? '',
+
+      // Sementara menggunakan ID users sebagai ID profil
+      studentProfileId: json['student_profile_id']?.toString() ?? userId,
+
+      role: json['role']?.toString() ?? 'student',
+
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'].toString())
+          : DateTime.now(),
     );
   }
 

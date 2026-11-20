@@ -140,6 +140,30 @@ class Project {
   /// Daftar nama role yang masih tersedia untuk dilamar
   List<String> get availableRoles => remainingRoleSlots.keys.toList();
 
+  factory Project.fromApiJson(Map<String, dynamic> json) {
+    final createdAt =
+        DateTime.tryParse(json['tanggal_buat']?.toString() ?? '') ??
+        DateTime.now();
+
+    return Project(
+      id: json['id'].toString(),
+      ownerId: json['pembuat_id'].toString(),
+      title: json['nama_proyek']?.toString() ?? '',
+      description: json['deskripsi']?.toString() ?? '',
+      category: json['kategori_id']?.toString() ?? '',
+      requiredSkills: const [],
+      targetPrograms: const [],
+      targetCohorts: const [],
+      memberSlots: 0,
+      filledSlots: 0,
+      status: json['status'] == 'aktif'
+          ? ProjectStatus.open
+          : ProjectStatus.closed,
+      createdAt: createdAt,
+      updatedAt: createdAt,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

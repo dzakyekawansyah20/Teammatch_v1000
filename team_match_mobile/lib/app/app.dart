@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../features/auth/data/repositories/mock_auth_repository.dart';
+import '../features/auth/data/repositories/api_auth_repository.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/presentation/providers/auth_provider.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
@@ -15,7 +15,6 @@ import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/profile/presentation/providers/profile_provider.dart';
 import '../features/profile/presentation/screens/edit_profile_screen.dart';
 import '../features/projects/data/repositories/mock_join_request_repository.dart';
-import '../features/projects/data/repositories/mock_project_repository.dart';
 import '../features/projects/domain/models/project.dart';
 import '../features/projects/domain/repositories/join_request_repository.dart';
 import '../features/projects/domain/repositories/project_repository.dart';
@@ -46,6 +45,7 @@ import '../features/projects/domain/models/join_request.dart';
 import '../features/projects/domain/models/project_invitation.dart';
 import '../features/projects/presentation/screens/join_request_detail_screen.dart';
 import '../features/projects/presentation/screens/invitation_detail_screen.dart';
+import '../features/projects/data/repositories/api_project_repository.dart';
 import 'presentation/main_shell.dart';
 import 'presentation/notifications_screen.dart';
 import 'router.dart';
@@ -78,15 +78,9 @@ class TeamMatchApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Siapkan repository default jika tidak di-inject (misal untuk test)
-    final effectiveAuthRepo = authRepository ?? MockAuthRepository();
-    final effectiveProfileRepo =
-        profileRepository ??
-        (effectiveAuthRepo is MockAuthRepository
-            ? MockProfileRepository(
-                initialProfiles: effectiveAuthRepo.allProfiles,
-              )
-            : MockProfileRepository());
-    final effectiveProjectRepo = projectRepository ?? MockProjectRepository();
+    final effectiveAuthRepo = authRepository ?? ApiAuthRepository();
+    final effectiveProfileRepo = profileRepository ?? MockProfileRepository();
+    final effectiveProjectRepo = ApiProjectRepository();
     final effectiveJoinRequestRepo =
         joinRequestRepository ?? MockJoinRequestRepository();
     final effectiveInvitationRepo =
@@ -149,7 +143,7 @@ class TeamMatchApp extends StatelessWidget {
             child: child ?? const SizedBox.shrink(),
           );
         },
-        initialRoute: initialRoute ?? AppRoutes.mainShell,
+        initialRoute: initialRoute ?? AppRoutes.login,
         routes: {
           AppRoutes.mainShell: (context) => const MainShell(),
           AppRoutes.onboarding: (context) => const OnboardingScreen(),

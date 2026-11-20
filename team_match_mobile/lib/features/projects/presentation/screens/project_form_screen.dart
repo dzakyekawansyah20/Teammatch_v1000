@@ -554,14 +554,18 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
     setState(() => _isSaving = true);
 
     final authProv = context.read<AuthProvider>();
+    debugPrint('CURRENT USER ID: ${authProv.currentUser?.id}');
+    debugPrint('CURRENT PROFILE ID: ${authProv.currentProfile?.id}');
     final projectProv = context.read<ProjectProvider>();
-    final currentStudentId = authProv.currentProfile?.id ?? 'student-1';
+    final currentStudentId = authProv.currentUser?.id ?? '';
 
     final now = DateTime.now();
 
     final projectData = Project(
       id: widget.project?.id ?? 'proj-${const Uuid().v4().substring(0, 8)}',
-      ownerId: widget.project?.ownerId ?? currentStudentId,
+      ownerId: (widget.project?.ownerId.isNotEmpty == true)
+          ? widget.project!.ownerId
+          : currentStudentId,
       title: _titleController.text.trim(),
       description: _descController.text.trim(),
       category: _selectedCategory,

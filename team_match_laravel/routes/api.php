@@ -4,6 +4,9 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
+use App\Http\Controllers\ProyekController;
+use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 
 // Endpoint untuk mengecek user yang sedang login
 Route::get('/user', function (Request $request) {
@@ -15,6 +18,33 @@ Route::get('/test', function () {
     return response()->json([
         'success' => true,
         'message' => 'Laravel API berhasil terhubung!',
+    ]);
+});
+
+// Endpoint login untuk Flutter
+Route::post('/login', function (Request $request) {
+    $request->validate([
+        'email' => 'required|email',
+        'password' => 'required',
+    ]);
+
+    $user = User::where('email', $request->email)->first();
+
+    if (!$user || !Hash::check($request->password, $user->password)) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Email atau password salah',
+        ], 401);
+    }
+
+    return response()->json([
+        'success' => true,
+        'data' => [
+            'id' => $user->id,
+            'nama' => $user->nama,
+            'email' => $user->email,
+            'status' => $user->status,
+        ],
     ]);
 });
 
@@ -63,3 +93,5 @@ Route::get('/proyek', function () {
         'data' => $proyek,
     ]);
 });
+
+Route::post('/proyek', [ProyekController::class, 'store']);

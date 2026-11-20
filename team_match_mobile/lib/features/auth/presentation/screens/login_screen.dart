@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../../../../app/router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
-import '../../../../core/data/mock_seed_data.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../providers/auth_provider.dart';
@@ -17,10 +16,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(
-    text: 'ahmad.fauzan@student.ac.id',
-  );
-  final _passwordController = TextEditingController(text: 'demo12345');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _obscurePassword = true;
 
   @override
@@ -46,24 +43,19 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.errorMessage ?? 'Gagal masuk akun demo'),
+          content: Text(
+            authProvider.errorMessage ??
+                'Gagal masuk. Periksa email dan kata sandi.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
     }
   }
 
-  void _selectDemoAccount(String email) {
-    setState(() {
-      _emailController.text = email;
-      _passwordController.text = 'demo12345';
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
-    final demoUsers = MockSeedData.seedUsers;
 
     return Container(
       decoration: AppColors.atmosphericDecoration,
@@ -116,38 +108,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Demo Notice Banner (Wajib Transparan sesuai PRD)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryPale,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: AppColors.secondaryLight,
-                        width: 1.2,
-                      ),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          color: AppColors.secondary,
-                          size: 20,
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Mode Demonstrasi Mock: Login ini berjalan lokal di perangkat tanpa server backend. Tidak ada password sungguhan yang disimpan.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF14532D),
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const Text(
+                    'Masuk menggunakan akun mahasiswa yang telah terdaftar.',
+                    style: AppTypography.bodyMedium,
                   ),
                   const SizedBox(height: 24),
 
@@ -170,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
-                    label: 'Kata Sandi Demo',
+                    label: 'Kata Sandi',
                     hint: 'Minimal 6 karakter',
                     controller: _passwordController,
                     obscureText: _obscurePassword,
@@ -212,71 +175,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Quick Switch Akun Demo Mahasiswa
-                  const Text(
-                    'Atau Masuk Cepat sebagai Mahasiswa Demo:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: demoUsers.map((user) {
-                        final name = user.email
-                            .split('@')
-                            .first
-                            .split('.')
-                            .first;
-                        final capitalized =
-                            name[0].toUpperCase() + name.substring(1);
-                        final isSelected =
-                            _emailController.text.trim() == user.email;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: ActionChip(
-                            avatar: CircleAvatar(
-                              radius: 12,
-                              backgroundColor: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.primaryLight,
-                              child: Text(
-                                capitalized[0],
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : AppColors.primary,
-                                ),
-                              ),
-                            ),
-                            label: Text(capitalized),
-                            backgroundColor: isSelected
-                                ? AppColors.primaryLight.withAlpha(80)
-                                : AppColors.surface,
-                            side: BorderSide(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.border,
-                            ),
-                            onPressed: () => _selectDemoAccount(user.email),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
                   // Register Link & Direct Demo
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Text(
-                        'Belum punya akun demo?',
+                        'Belum punya akun?',
                         style: AppTypography.bodyMedium,
                       ),
                       TextButton(
@@ -295,20 +199,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(
-                          context,
-                        ).pushReplacementNamed(AppRoutes.mainShell);
-                      },
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                      label: const Text('Langsung Masuk Tanpa Login'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
