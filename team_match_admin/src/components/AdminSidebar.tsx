@@ -63,20 +63,17 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <img
-              src="assets/img/logo.png"
+              src="/logo.png"
               alt="TeamMatch Logo"
               style={{
                 width: '36px',
                 height: '36px',
                 objectFit: 'contain',
                 borderRadius: '10px',
-                border: '1px solid #E2E8F0',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-              }}
-              onError={(e) => {
-                // Fallback SVG if logo.png not found
-                (e.target as HTMLImageElement).src =
-                  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563EB'><path d='M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z'/></svg>";
+                border: '1.5px solid #BFDBFE',
+                background: '#FFFFFF',
+                padding: '2px',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)',
               }}
             />
             <div>
