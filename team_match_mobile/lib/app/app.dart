@@ -6,15 +6,15 @@ import '../features/auth/presentation/providers/auth_provider.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/onboarding_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
-import '../features/chat/data/repositories/mock_chat_repository.dart';
+import '../features/chat/data/repositories/api_chat_repository.dart';
 import '../features/chat/domain/repositories/chat_repository.dart';
 import '../features/chat/presentation/providers/chat_provider.dart';
-import '../features/profile/data/repositories/mock_profile_repository.dart';
+import '../features/profile/data/repositories/api_profile_repository.dart';
 import '../features/profile/domain/models/student_profile.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/profile/presentation/providers/profile_provider.dart';
 import '../features/profile/presentation/screens/edit_profile_screen.dart';
-import '../features/projects/data/repositories/mock_join_request_repository.dart';
+import '../features/projects/data/repositories/api_join_request_repository.dart';
 import '../features/projects/domain/models/project.dart';
 import '../features/projects/domain/repositories/join_request_repository.dart';
 import '../features/projects/domain/repositories/project_repository.dart';
@@ -22,7 +22,7 @@ import '../features/projects/presentation/providers/project_provider.dart';
 import '../features/projects/presentation/screens/my_projects_screen.dart';
 import '../features/projects/presentation/screens/project_detail_screen.dart';
 import '../features/projects/presentation/screens/project_form_screen.dart';
-import '../features/recommendations/data/repositories/mock_recommendation_repository.dart';
+import '../features/recommendations/data/repositories/api_recommendation_repository.dart';
 import '../features/recommendations/domain/repositories/recommendation_repository.dart';
 import '../features/recommendations/presentation/providers/recommendation_provider.dart';
 import '../features/recommendations/presentation/screens/candidate_profile_screen.dart';
@@ -37,7 +37,7 @@ import '../features/competitions/presentation/screens/competition_catalog_screen
 import '../features/competitions/presentation/screens/competition_detail_screen.dart';
 import '../features/competitions/presentation/screens/competition_reminders_screen.dart';
 import '../features/projects/domain/repositories/invitation_repository.dart';
-import '../features/projects/data/repositories/mock_invitation_repository.dart';
+import '../features/projects/data/repositories/api_invitation_repository.dart';
 import '../features/projects/presentation/providers/invitation_provider.dart';
 import '../features/projects/presentation/screens/invitations_screen.dart';
 import '../features/projects/presentation/screens/join_requests_screen.dart';
@@ -79,15 +79,15 @@ class TeamMatchApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // Siapkan repository default jika tidak di-inject (misal untuk test)
     final effectiveAuthRepo = authRepository ?? ApiAuthRepository();
-    final effectiveProfileRepo = profileRepository ?? MockProfileRepository();
+    final effectiveProfileRepo = profileRepository ?? ApiProfileRepository();
     final effectiveProjectRepo = ApiProjectRepository();
     final effectiveJoinRequestRepo =
-        joinRequestRepository ?? MockJoinRequestRepository();
+        joinRequestRepository ?? ApiJoinRequestRepository();
     final effectiveInvitationRepo =
-        invitationRepository ?? MockInvitationRepository();
-    final effectiveChatRepo = chatRepository ?? MockChatRepository();
+        invitationRepository ?? ApiInvitationRepository();
+    final effectiveChatRepo = chatRepository ?? ApiChatRepository();
     final effectiveRecRepo =
-        recommendationRepository ?? MockRecommendationRepository();
+        recommendationRepository ?? ApiRecommendationRepository();
     final effectiveCompetitionRepo =
         competitionRepository ?? MockCompetitionRepository();
 
@@ -143,8 +143,9 @@ class TeamMatchApp extends StatelessWidget {
             child: child ?? const SizedBox.shrink(),
           );
         },
-        initialRoute: initialRoute ?? AppRoutes.login,
+        initialRoute: initialRoute ?? AppRoutes.initial,
         routes: {
+          AppRoutes.initial: (context) => const AuthGate(),
           AppRoutes.mainShell: (context) => const MainShell(),
           AppRoutes.onboarding: (context) => const OnboardingScreen(),
           AppRoutes.login: (context) => const LoginScreen(),
@@ -219,5 +220,28 @@ class TeamMatchApp extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final authProv = context.watch<AuthProvider>();
+
+    if (authProv.isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (authProv.isAuthenticated) {
+      return const MainShell();
+    }
+
+    return const LoginScreen();
   }
 }

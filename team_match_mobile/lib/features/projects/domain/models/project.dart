@@ -1,3 +1,5 @@
+import '../../../profile/domain/models/student_profile.dart';
+
 enum ProjectStatus {
   open('Buka'),
   inProgress('Berjalan'),
@@ -84,6 +86,13 @@ class Project {
   final List<ProjectMember> members;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String? ownerName;
+  final String? ownerEmail;
+  final String? ownerNim;
+  final String? ownerStudyProgram;
+  final int? ownerCohortYear;
+  final String? ownerAvatarUrl;
+  final String? ownerBio;
 
   const Project({
     required this.id,
@@ -105,18 +114,54 @@ class Project {
     this.members = const [],
     required this.createdAt,
     required this.updatedAt,
+    this.ownerName,
+    this.ownerEmail,
+    this.ownerNim,
+    this.ownerStudyProgram,
+    this.ownerCohortYear,
+    this.ownerAvatarUrl,
+    this.ownerBio,
   });
 
   bool get isOpen => status == ProjectStatus.open;
   int get remainingSlots => memberSlots - filledSlots;
+  bool get isFull => filledSlots >= memberSlots || remainingSlots <= 0;
+  String get capacityStatusLabel => isFull ? 'Penuh' : 'Belum Penuh';
+
+  /// Profil pemilik/inisiator proyek yang dapat langsung digunakan pada antarmuka
+  StudentProfile get ownerProfile => StudentProfile(
+    id: ownerId,
+    fullName: ownerName ?? 'Pemilik Proyek',
+    email: ownerEmail,
+    studentNumberMock: ownerNim ?? '-',
+    studyProgram: ownerStudyProgram ?? 'Teknik Informatika',
+    cohortYear: ownerCohortYear ?? 2022,
+    bio: ownerBio ?? 'Inisiator Proyek $title',
+    skills: requiredSkills.isNotEmpty
+        ? requiredSkills
+        : const ['Inisiator Proyek'],
+    interests: const [],
+    avatarUrl: ownerAvatarUrl,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
 
   /// Menghitung kebutuhan role yang masih tersisa setelah dikurangi anggota yang sudah bergabung.
   /// Contoh: Kebutuhan awal {'UI/UX': 1, 'Frontend': 1, 'Backend': 1}.
   /// Jika anggota bergabung dengan role 'Frontend' dan 'Backend', maka sisa: {'UI/UX': 1}.
   Map<String, int> get remainingRoleSlots {
-    final Map<String, int> total = Map<String, int>.from(
-      skillSlots ?? {for (var s in requiredSkills) s: 1},
-    );
+    if (isFull || remainingSlots <= 0) {
+      return {};
+    }
+
+    final Map<String, int> total;
+    if (skillSlots != null && skillSlots!.isNotEmpty) {
+      total = Map<String, int>.from(skillSlots!);
+    } else if (requiredSkills.isNotEmpty) {
+      total = {for (var s in requiredSkills) s: 1};
+    } else {
+      return remainingSlots > 0 ? {'Anggota Tim': remainingSlots} : {};
+    }
 
     for (final m in members) {
       for (final key in total.keys.toList()) {
@@ -134,6 +179,12 @@ class Project {
         }
       }
     }
+
+    // Jika seluruh slot kriteria skill khusus sudah terisi tapi total kuota proyek masih ada sisa
+    if (total.isEmpty && remainingSlots > 0) {
+      return {'Anggota Tim': remainingSlots};
+    }
+
     return total;
   }
 
@@ -145,22 +196,91 @@ class Project {
         DateTime.tryParse(json['tanggal_buat']?.toString() ?? '') ??
         DateTime.now();
 
+    final categoryName = json['nama_kategori']?.toString() ??
+        json['kategori_id']?.toString() ??
+        '';
+
+    // 1. Ambil keahlian yang dibutuhkan dari response backend (kriteria_anggota)
+    List<String> skills = [];
+    if (json['required_skills'] is List) {
+      skills = (json['required_skills'] as List)
+          .map((s) => s.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    } else if (json['required_skills'] is String && (json['required_skills'] as String).isNotEmpty) {
+      skills = (json['required_skills'] as String)
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    } else {
+      final rawSkills = json['keahlian_pembuat']?.toString() ?? '';
+      if (rawSkills.isNotEmpty) {
+        skills = rawSkills
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      }
+    }
+
+    // 2. Kapasitas proyek (member_slots) dan jumlah anggota yang sudah diterima (filled_slots)
+    final memberSlots = int.tryParse(json['member_slots']?.toString() ?? '') ?? 4;
+    final filledSlots = int.tryParse(json['filled_slots']?.toString() ?? '') ?? 0;
+
+    // 3. Pemetaan slot keahlian
+    Map<String, int>? skillSlots;
+    if (json['skill_slots'] is Map) {
+      skillSlots = (json['skill_slots'] as Map).map(
+        (k, v) => MapEntry(k.toString(), int.tryParse(v.toString()) ?? 1),
+      );
+    } else if (skills.isNotEmpty) {
+      final slotsPerSkill = (memberSlots / skills.length).ceil();
+      skillSlots = {for (var s in skills) s: slotsPerSkill > 0 ? slotsPerSkill : 1};
+    }
+
+    // 4. Daftar anggota yang benar-benar diterima bergabung
+    List<ProjectMember> members = [];
+    if (json['members'] is List) {
+      members = (json['members'] as List)
+          .map((m) => ProjectMember.fromJson(Map<String, dynamic>.from(m as Map)))
+          .toList();
+    }
+
+    // 5. Normalisasi status proyek
+    final statusStr = json['status']?.toString().toLowerCase() ?? 'aktif';
+    ProjectStatus projectStatus;
+    if (statusStr == 'aktif' || statusStr == 'open' || statusStr == 'buka') {
+      projectStatus = ProjectStatus.open;
+    } else if (statusStr == 'berjalan' || statusStr == 'in_progress') {
+      projectStatus = ProjectStatus.inProgress;
+    } else {
+      projectStatus = ProjectStatus.closed;
+    }
+
     return Project(
       id: json['id'].toString(),
       ownerId: json['pembuat_id'].toString(),
       title: json['nama_proyek']?.toString() ?? '',
       description: json['deskripsi']?.toString() ?? '',
-      category: json['kategori_id']?.toString() ?? '',
-      requiredSkills: const [],
+      category: categoryName,
+      requiredSkills: skills,
       targetPrograms: const [],
       targetCohorts: const [],
-      memberSlots: 0,
-      filledSlots: 0,
-      status: json['status'] == 'aktif'
-          ? ProjectStatus.open
-          : ProjectStatus.closed,
+      memberSlots: memberSlots,
+      filledSlots: filledSlots,
+      status: projectStatus,
+      skillSlots: skillSlots,
+      members: members,
       createdAt: createdAt,
       updatedAt: createdAt,
+      ownerName: json['nama_pembuat']?.toString(),
+      ownerEmail: json['email_pembuat']?.toString(),
+      ownerNim: json['nim_pembuat']?.toString(),
+      ownerStudyProgram: json['jurusan_pembuat']?.toString(),
+      ownerCohortYear: int.tryParse(json['angkatan_pembuat']?.toString() ?? ''),
+      ownerAvatarUrl: json['foto_pembuat']?.toString(),
+      ownerBio: json['bio_pembuat']?.toString(),
     );
   }
 
@@ -185,6 +305,13 @@ class Project {
       'members': members.map((m) => m.toJson()).toList(),
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
+      if (ownerName != null) 'owner_name': ownerName,
+      if (ownerEmail != null) 'owner_email': ownerEmail,
+      if (ownerNim != null) 'owner_nim': ownerNim,
+      if (ownerStudyProgram != null) 'owner_study_program': ownerStudyProgram,
+      if (ownerCohortYear != null) 'owner_cohort_year': ownerCohortYear,
+      if (ownerAvatarUrl != null) 'owner_avatar_url': ownerAvatarUrl,
+      if (ownerBio != null) 'owner_bio': ownerBio,
     };
   }
 
@@ -198,8 +325,8 @@ class Project {
       requiredSkills: List<String>.from(json['required_skills'] as List),
       targetPrograms: List<String>.from(json['target_programs'] as List),
       targetCohorts: List<int>.from(json['target_cohorts'] as List),
-      memberSlots: json['member_slots'] as int,
-      filledSlots: json['filled_slots'] as int? ?? 0,
+      memberSlots: int.tryParse(json['member_slots']?.toString() ?? '') ?? 4,
+      filledSlots: int.tryParse(json['filled_slots']?.toString() ?? '') ?? 0,
       deadline: json['deadline'] != null
           ? DateTime.parse(json['deadline'] as String)
           : null,
@@ -227,6 +354,13 @@ class Project {
           : const [],
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
+      ownerName: json['owner_name'] as String?,
+      ownerEmail: json['owner_email'] as String?,
+      ownerNim: json['owner_nim'] as String?,
+      ownerStudyProgram: json['owner_study_program'] as String?,
+      ownerCohortYear: json['owner_cohort_year'] as int?,
+      ownerAvatarUrl: json['owner_avatar_url'] as String?,
+      ownerBio: json['owner_bio'] as String?,
     );
   }
 
@@ -250,6 +384,13 @@ class Project {
     List<ProjectMember>? members,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? ownerName,
+    String? ownerEmail,
+    String? ownerNim,
+    String? ownerStudyProgram,
+    int? ownerCohortYear,
+    String? ownerAvatarUrl,
+    String? ownerBio,
   }) {
     return Project(
       id: id ?? this.id,
@@ -271,6 +412,13 @@ class Project {
       members: members ?? this.members,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      ownerName: ownerName ?? this.ownerName,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
+      ownerNim: ownerNim ?? this.ownerNim,
+      ownerStudyProgram: ownerStudyProgram ?? this.ownerStudyProgram,
+      ownerCohortYear: ownerCohortYear ?? this.ownerCohortYear,
+      ownerAvatarUrl: ownerAvatarUrl ?? this.ownerAvatarUrl,
+      ownerBio: ownerBio ?? this.ownerBio,
     );
   }
 }

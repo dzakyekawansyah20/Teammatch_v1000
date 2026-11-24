@@ -40,11 +40,19 @@
 
         {{-- Top Badges: Category & Slot Status --}}
         <div
-            style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;"
+            style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;"
         >
-            <span class="badge {{ $categoryBadgeClass }}">
-                {{ $project->category }}
-            </span>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="badge {{ $categoryBadgeClass }}">
+                    {{ $project->category ?: 'PJBL' }}
+                </span>
+                @if(isset($project->match_percentage))
+                    <span class="badge badge-sky" style="font-weight: 700; font-size: 11px;">
+                        <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
+                        <span>{{ $project->match_percentage }}% Cocok</span>
+                    </span>
+                @endif
+            </div>
 
             <span
                 class="badge"

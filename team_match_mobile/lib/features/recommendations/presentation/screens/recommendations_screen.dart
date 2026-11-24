@@ -64,7 +64,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   void _handleStartChat(String candidateId) async {
     final authProv = context.read<AuthProvider>();
     final chatProv = context.read<ChatProvider>();
-    final currentStudentId = authProv.currentProfile?.id;
+    final currentStudentId =
+        authProv.currentProfile?.id ?? authProv.currentUser?.id;
 
     if (currentStudentId == null) return;
 

@@ -53,16 +53,18 @@ class JoinRequest {
 
   factory JoinRequest.fromJson(Map<String, dynamic> json) {
     return JoinRequest(
-      id: json['id'] as String,
-      projectId: json['project_id'] as String,
-      studentId: json['student_id'] as String,
+      id: json['id'].toString(),
+      projectId: json['project_id'].toString(),
+      studentId: json['student_id'].toString(),
       roleApplied: json['role_applied'] as String? ?? 'Anggota Tim',
-      message: json['message'] as String,
+      message: json['message'] as String? ?? '',
       status: JoinRequestStatus.fromString(
         json['status'] as String? ?? 'pending',
       ),
       responseNote: json['response_note'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'].toString())
+          : DateTime.now(),
     );
   }
 

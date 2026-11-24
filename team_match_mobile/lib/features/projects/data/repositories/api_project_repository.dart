@@ -84,6 +84,8 @@ class ApiProjectRepository implements ProjectRepository {
       'kategori_id': int.tryParse(project.category),
       'nama_proyek': project.title,
       'deskripsi': project.description,
+      'member_slots': project.memberSlots,
+      'required_skills': project.requiredSkills,
     });
 
     if (response['success'] != true) {
@@ -108,12 +110,22 @@ class ApiProjectRepository implements ProjectRepository {
     throw UnsupportedError('Endpoint menghapus proyek belum tersedia');
   }
 
+  final Map<String, Set<String>> _likedCache = {};
+  final Map<String, Set<String>> _bookmarkedCache = {};
+
   @override
   Future<bool> toggleLikeProject({
     required String projectId,
     required String studentId,
   }) async {
-    throw UnsupportedError('Endpoint like proyek belum tersedia');
+    final set = _likedCache.putIfAbsent(studentId, () => <String>{});
+    if (set.contains(projectId)) {
+      set.remove(projectId);
+      return false;
+    } else {
+      set.add(projectId);
+      return true;
+    }
   }
 
   @override
@@ -121,12 +133,38 @@ class ApiProjectRepository implements ProjectRepository {
     required String projectId,
     required String studentId,
   }) async {
-    throw UnsupportedError('Endpoint bookmark belum tersedia');
+    try {
+      final response =
+          await ApiService.post('/proyek/$projectId/bookmark', {
+        'user_id': studentId,
+        'student_id': studentId,
+      });
+      final isBookmarked = response['bookmarked'] == true;
+      final set = _bookmarkedCache.putIfAbsent(studentId, () => <String>{});
+      if (isBookmarked) {
+        set.add(projectId);
+      } else {
+        set.remove(projectId);
+      }
+      return isBookmarked;
+    } catch (_) {
+      final set = _bookmarkedCache.putIfAbsent(studentId, () => <String>{});
+      if (set.contains(projectId)) {
+        set.remove(projectId);
+        return false;
+      } else {
+        set.add(projectId);
+        return true;
+      }
+    }
   }
 
   @override
   Future<List<Project>> getSavedProjects({required String studentId}) async {
-    throw UnsupportedError('Endpoint proyek tersimpan belum tersedia');
+    final bookmarkedIds = await getBookmarkedProjectIds(studentId: studentId);
+    final allProjects = await getAllProjects();
+    return allProjects.where((p) => bookmarkedIds.contains(p.id)).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   @override
@@ -134,7 +172,7 @@ class ApiProjectRepository implements ProjectRepository {
     required String projectId,
     required String studentId,
   }) async {
-    throw UnsupportedError('Endpoint status like belum tersedia');
+    return _likedCache[studentId]?.contains(projectId) ?? false;
   }
 
   @override
@@ -142,18 +180,32 @@ class ApiProjectRepository implements ProjectRepository {
     required String projectId,
     required String studentId,
   }) async {
-    throw UnsupportedError('Endpoint status bookmark belum tersedia');
+    if (!_bookmarkedCache.containsKey(studentId)) {
+      await getBookmarkedProjectIds(studentId: studentId);
+    }
+    return _bookmarkedCache[studentId]?.contains(projectId) ?? false;
   }
 
   @override
   Future<Set<String>> getLikedProjectIds({required String studentId}) async {
-    throw UnsupportedError('Endpoint daftar like belum tersedia');
+    return Set.unmodifiable(_likedCache[studentId] ?? <String>{});
   }
 
   @override
   Future<Set<String>> getBookmarkedProjectIds({
     required String studentId,
   }) async {
-    throw UnsupportedError('Endpoint daftar bookmark belum tersedia');
+    try {
+      final response = await ApiService.get('/mahasiswa/$studentId/bookmarks');
+      if (response['success'] == true && response['data'] is List) {
+        final ids =
+            (response['data'] as List).map((e) => e.toString()).toSet();
+        _bookmarkedCache[studentId] = ids;
+        return Set.unmodifiable(ids);
+      }
+    } catch (_) {
+      // Fallback
+    }
+    return Set.unmodifiable(_bookmarkedCache[studentId] ?? <String>{});
   }
 }

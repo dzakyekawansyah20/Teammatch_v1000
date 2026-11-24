@@ -45,6 +45,18 @@ class User extends Authenticatable
         $this->attributes['nama'] = $value;
     }
 
+    public function getAvatarAttribute(): ?string
+    {
+        $foto = $this->foto_profil;
+        if (empty($foto) || str_starts_with($foto, 'blob:')) {
+            return null;
+        }
+        if (str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://')) {
+            return $foto;
+        }
+        return asset($foto);
+    }
+
     public function student(): HasOne
     {
         return $this->hasOne(Student::class, 'id', 'id');

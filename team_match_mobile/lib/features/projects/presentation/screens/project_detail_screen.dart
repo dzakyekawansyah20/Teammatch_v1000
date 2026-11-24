@@ -33,9 +33,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _ownerProfile = widget.project.ownerProfile;
     _loadDetails();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final studentId = context.read<AuthProvider>().currentProfile?.id;
+      final authProv = context.read<AuthProvider>();
+      final studentId = authProv.currentUser?.id ?? authProv.currentProfile?.id;
       if (studentId != null) {
         context.read<ProjectProvider>().loadUserInteractions(studentId);
       }
@@ -48,7 +50,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
     if (mounted) {
       setState(() {
-        _ownerProfile = owner;
+        _ownerProfile = owner ?? widget.project.ownerProfile;
       });
     }
   }
@@ -62,10 +64,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       studentId,
     );
     if (!context.mounted) return;
-    if (profile != null) {
+    final targetProfile = profile ??
+        (studentId == widget.project.ownerId
+            ? widget.project.ownerProfile
+            : null);
+    if (targetProfile != null) {
       Navigator.of(
         context,
-      ).pushNamed(AppRoutes.candidateProfile, arguments: profile);
+      ).pushNamed(AppRoutes.candidateProfile, arguments: targetProfile);
     } else {
       final fallbackProfile = StudentProfile(
         id: studentId,
@@ -91,9 +97,16 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     Project project,
   ) {
     final availableRoles = project.availableRoles;
-    String selectedRole = availableRoles.isNotEmpty
-        ? availableRoles.first
-        : 'Anggota Tim';
+    if (availableRoles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Posisi role untuk proyek ini belum tersedia.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    String selectedRole = availableRoles.first;
 
     final messageController = TextEditingController(
       text:
@@ -316,7 +329,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     final authProvider = context.watch<AuthProvider>();
     final projectProv = context.watch<ProjectProvider>();
 
-    final currentStudentId = authProvider.currentProfile?.id;
+    final currentStudentId =
+        authProvider.currentUser?.id ?? authProvider.currentProfile?.id;
     final isOwner =
         currentStudentId != null && currentStudentId == widget.project.ownerId;
 
@@ -607,22 +621,24 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: widget.project.isOpen
-                          ? AppColors.successLight
+                          ? (latestProject.isFull ? const Color(0xFFFEF3C7) : AppColors.successLight)
                           : AppColors.errorLight,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: widget.project.isOpen
-                            ? AppColors.success.withAlpha(60)
+                            ? (latestProject.isFull ? const Color(0xFFFDE68A) : AppColors.success.withAlpha(60))
                             : AppColors.error.withAlpha(60),
                       ),
                     ),
                     child: Text(
-                      widget.project.status.label,
+                      widget.project.isOpen
+                          ? (latestProject.isFull ? 'Penuh' : 'Belum Penuh')
+                          : widget.project.status.label,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: widget.project.isOpen
-                            ? const Color(0xFF166534)
+                            ? (latestProject.isFull ? const Color(0xFF92400E) : const Color(0xFF166534))
                             : const Color(0xFF991B1B),
                       ),
                     ),
@@ -660,16 +676,28 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         CircleAvatar(
                           radius: 24,
                           backgroundColor: AppColors.primaryLight,
-                          child: Text(
-                            _ownerProfile?.fullName.isNotEmpty == true
-                                ? _ownerProfile!.fullName[0]
-                                : 'M',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
+                          backgroundImage: (_ownerProfile?.avatarUrl != null &&
+                                  _ownerProfile!.avatarUrl!.isNotEmpty)
+                              ? AppImageHelper.getImageProvider(
+                                  _ownerProfile!.avatarUrl!,
+                                )
+                              : null,
+                          child: (_ownerProfile?.avatarUrl == null ||
+                                  _ownerProfile!.avatarUrl!.isEmpty)
+                              ? Text(
+                                  _ownerProfile?.fullName.isNotEmpty == true
+                                      ? _ownerProfile!.fullName[0]
+                                      : (widget.project.ownerName?.isNotEmpty ==
+                                              true
+                                          ? widget.project.ownerName![0]
+                                          : 'M'),
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -681,11 +709,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                 style: AppTypography.caption,
                               ),
                               Text(
-                                _ownerProfile?.fullName ?? 'Memuat pemilik...',
+                                _ownerProfile?.fullName ??
+                                    widget.project.ownerName ??
+                                    'Inisiator Proyek',
                                 style: AppTypography.headingMedium,
                               ),
                               Text(
-                                _ownerProfile?.studyProgram ?? 'Program Studi',
+                                _ownerProfile?.studyProgram ??
+                                    widget.project.ownerStudyProgram ??
+                                    'Program Studi',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textMuted,
@@ -820,11 +852,23 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 style: AppTypography.headingMedium,
               ),
               const SizedBox(height: 8),
-              if (latestProject.remainingRoleSlots.isEmpty)
+              if (latestProject.isFull || latestProject.remainingSlots <= 0)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
                   child: Text(
                     'Semua kebutuhan role posisi tim telah terpenuhi.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textMuted,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                )
+              else if (latestProject.remainingRoleSlots.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    'Kebutuhan role spesifik belum tersedia.',
                     style: TextStyle(
                       fontSize: 13,
                       color: AppColors.textMuted,
@@ -907,15 +951,26 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       ),
                       leading: CircleAvatar(
                         backgroundColor: AppColors.secondary.withAlpha(40),
-                        child: Text(
-                          (member.studentName?.isNotEmpty == true)
-                              ? member.studentName![0]
-                              : 'A',
-                          style: const TextStyle(
-                            color: AppColors.secondary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        backgroundImage: (member.avatarUrl != null &&
+                                member.avatarUrl!.isNotEmpty)
+                            ? AppImageHelper.getImageProvider(member.avatarUrl)
+                            : null,
+                        child: (member.avatarUrl == null ||
+                                member.avatarUrl!.isEmpty ||
+                                AppImageHelper.getImageProvider(
+                                      member.avatarUrl,
+                                    ) ==
+                                    null)
+                            ? Text(
+                                (member.studentName?.isNotEmpty == true)
+                                    ? member.studentName![0]
+                                    : 'A',
+                                style: const TextStyle(
+                                  color: AppColors.secondary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            : null,
                       ),
                       title: Text(
                         member.studentName ?? 'Anggota Tim',
@@ -1099,8 +1154,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       );
     }
 
-    if (project.remainingSlots <= 0 || project.availableRoles.isEmpty) {
+    if (project.isFull || project.remainingSlots <= 0) {
       return const AppButton(label: 'Kuota Tim Telah Penuh', onPressed: null);
+    }
+
+    if (project.availableRoles.isEmpty) {
+      return const AppButton(
+        label: 'Posisi Role Belum Tersedia',
+        onPressed: null,
+      );
     }
 
     return AppButton(

@@ -6,19 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class StudentBookmark extends Model
 {
+    protected $table = 'student_bookmarks';
+
     protected $fillable = [
-        'student_id',
-        'type',
-        'item_id',
-        'has_reminder',
+        'user_id',
+        'proyek_id',
     ];
 
-    protected $casts = [
-        'has_reminder' => 'boolean',
-    ];
-
-    public function student()
+    public function user()
     {
-        return $this->belongsTo(Student::class, 'student_id');
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function project()
+    {
+        return $this->belongsTo(Project::class, 'proyek_id');
     }
 }

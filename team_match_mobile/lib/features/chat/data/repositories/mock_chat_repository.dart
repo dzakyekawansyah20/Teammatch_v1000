@@ -79,9 +79,10 @@ class MockChatRepository implements ChatRepository {
   }) async {
     await Future.delayed(const Duration(milliseconds: 150));
 
-    // Cari conversation yang sudah ada
+    // Cari conversation 1-on-1 yang sudah ada
     for (final conv in _conversations) {
-      if (conv.participantIds.contains(currentUserId) &&
+      if (!conv.isGroup &&
+          conv.participantIds.contains(currentUserId) &&
           conv.participantIds.contains(otherUserId)) {
         return conv;
       }
@@ -116,7 +117,24 @@ class MockChatRepository implements ChatRepository {
   }
 
   @override
-  Future<void> markConversationAsRead(String conversationId) async {
+  Future<void> deleteMessage(String messageId, {String? currentUserId}) async {
+    await Future.delayed(const Duration(milliseconds: 50));
+    final msgIndex = _messages.indexWhere((m) => m.id == messageId);
+    if (msgIndex != -1) {
+      final msg = _messages[msgIndex];
+      if (currentUserId != null && msg.senderId != currentUserId) {
+        throw Exception('Tidak memiliki izin untuk menghapus pesan ini');
+      }
+      _messages.removeAt(msgIndex);
+    }
+  }
+
+  @override
+  Future<void> markConversationAsRead(
+    String conversationId, {
+    String? currentUserId,
+    String? partnerId,
+  }) async {
     await Future.delayed(const Duration(milliseconds: 50));
     final index = _conversations.indexWhere((c) => c.id == conversationId);
     if (index != -1) {

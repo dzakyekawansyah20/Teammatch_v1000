@@ -1,11 +1,14 @@
-
 <?php
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\ProyekController;
+use App\Http\Controllers\CollaborationController;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use App\Models\User;
 
 // Endpoint untuk mengecek user yang sedang login
@@ -18,6 +21,253 @@ Route::get('/test', function () {
     return response()->json([
         'success' => true,
         'message' => 'Laravel API berhasil terhubung!',
+    ]);
+});
+
+// Mengirim pesan
+Route::post('/chat', function (Request $request) {
+    $request->validate([
+        'pengirim_id' => 'required',
+        'penerima_id' => 'required',
+        'pesan' => 'required|string',
+    ]);
+
+    $pengirimId = (int) preg_replace('/\D/', '', (string) $request->input('pengirim_id'));
+    $penerimaId = (int) preg_replace('/\D/', '', (string) $request->input('penerima_id'));
+
+    if (!$pengirimId || !$penerimaId) {
+        return response()->json([
+            'success' => false,
+            'message' => 'pengirim_id dan penerima_id tidak valid',
+        ], 422);
+    }
+
+    $now = now()->setTimezone('Asia/Jakarta');
+
+    $id = DB::table('chat')->insertGetId([
+        'pengirim_id' => $pengirimId,
+        'penerima_id' => $penerimaId,
+        'pesan' => $request->input('pesan'),
+        'waktu' => $now,
+        'dibaca' => false,
+    ], 'id');
+
+    $chat = DB::table('chat')->where('id', $id)->first();
+    if ($chat) {
+        $chat->dibaca = (bool) $chat->dibaca;
+        $chat->waktu = \Carbon\Carbon::parse($chat->waktu, 'Asia/Jakarta')->toIso8601String();
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Pesan berhasil dikirim',
+        'data' => $chat,
+    ], 201);
+});
+
+// Menandai pesan sebagai sudah dibaca ketika penerima membuka percakapan
+Route::post('/chat/read', function (Request $request) {
+    $pengirimRaw = $request->input('pengirim_id') ?? $request->input('partner_id');
+    $penerimaRaw = $request->input('penerima_id') ?? $request->input('user_id');
+
+    $pengirimId = (int) preg_replace('/\D/', '', (string) $pengirimRaw);
+    $penerimaId = (int) preg_replace('/\D/', '', (string) $penerimaRaw);
+
+    if (!$pengirimId || !$penerimaId) {
+        return response()->json([
+            'success' => false,
+            'message' => 'pengirim_id dan penerima_id wajib diisi',
+        ], 422);
+    }
+
+    // Hanya tandai pesan yang dikirim oleh lawan bicara kepada mahasiswa yang sedang membuka percakapan
+    $updatedCount = DB::table('chat')
+        ->where('pengirim_id', $pengirimId)
+        ->where('penerima_id', $penerimaId)
+        ->where('dibaca', false)
+        ->update(['dibaca' => true]);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Pesan berhasil ditandai sebagai sudah dibaca',
+        'updated_count' => $updatedCount,
+    ]);
+});
+
+// Menghapus satu bubble pesan chat berdasarkan ID pesan
+$deleteSingleMessageHandler = function (Request $request, $id) {
+    $id = (int) preg_replace('/\D/', '', (string) $id);
+    $userIdRaw = $request->input('user_id') ?? $request->header('X-User-Id');
+    $userId = (int) preg_replace('/\D/', '', (string) $userIdRaw);
+
+    $message = DB::table('chat')->where('id', $id)->first();
+    if (!$message) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Pesan tidak ditemukan',
+        ], 404);
+    }
+
+    // Otorisasi: Pastikan pengguna hanya dapat menghapus pesan miliknya sendiri
+    if ($userId && (int)$message->pengirim_id !== $userId) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Anda tidak memiliki izin untuk menghapus pesan ini',
+        ], 403);
+    }
+
+    DB::table('chat')->where('id', $id)->delete();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Pesan berhasil dihapus',
+        'data' => [
+            'id' => $id,
+        ],
+    ]);
+};
+
+Route::delete('/chat/message/{id}', $deleteSingleMessageHandler);
+Route::post('/chat/message/{id}/delete', $deleteSingleMessageHandler);
+
+// Mengambil daftar percakapan untuk halaman Inbox berdasarkan tabel chat
+Route::get('/chat/conversations/{userId}', function ($userId) {
+    $userId = (int) preg_replace('/\D/', '', (string) $userId);
+    if (!$userId) {
+        return response()->json([
+            'success' => true,
+            'data' => [],
+        ]);
+    }
+
+    $allMessages = DB::table('chat')
+        ->where('pengirim_id', $userId)
+        ->orWhere('penerima_id', $userId)
+        ->orderBy('waktu', 'desc')
+        ->get();
+
+    $grouped = [];
+    foreach ($allMessages as $msg) {
+        $msg->dibaca = (bool) $msg->dibaca;
+        $partnerId = ($msg->pengirim_id == $userId) ? (int) $msg->penerima_id : (int) $msg->pengirim_id;
+
+        if (!isset($grouped[$partnerId])) {
+            $grouped[$partnerId] = [
+                'partner_id' => $partnerId,
+                'last_message' => $msg,
+                'unread_count' => 0,
+            ];
+        }
+
+        // Hitung unread: pesan dari lawan bicara ke user yang belum dibaca
+        if ($msg->pengirim_id == $partnerId && $msg->penerima_id == $userId && !$msg->dibaca) {
+            $grouped[$partnerId]['unread_count']++;
+        }
+    }
+
+    if (empty($grouped)) {
+        return response()->json([
+            'success' => true,
+            'data' => [],
+        ]);
+    }
+
+    $partnerIds = array_keys($grouped);
+    $users = DB::table('users')
+        ->whereIn('id', $partnerIds)
+        ->select('id', 'nama', 'email', 'foto_profil')
+        ->get()
+        ->keyBy('id');
+
+    $mahasiswa = DB::table('mahasiswa')
+        ->whereIn('id', $partnerIds)
+        ->select('id', 'nim', 'jurusan', 'angkatan')
+        ->get()
+        ->keyBy('id');
+
+    $conversations = [];
+    foreach ($grouped as $partnerId => $convData) {
+        $u = $users->get($partnerId);
+        $m = $mahasiswa->get($partnerId);
+        $partnerName = $u ? $u->nama : ('Mahasiswa ' . $partnerId);
+
+        $p1 = min($userId, $partnerId);
+        $p2 = max($userId, $partnerId);
+        $convId = "{$p1}-{$p2}";
+
+        $last = $convData['last_message'];
+        $sentAt = \Carbon\Carbon::parse($last->waktu, 'Asia/Jakarta')->toIso8601String();
+
+        $conversations[] = [
+            'id' => $convId,
+            'participant_ids' => [(string) $p1, (string) $p2],
+            'partner' => [
+                'id' => (string) $partnerId,
+                'name' => $partnerName,
+                'email' => $u ? $u->email : null,
+                'nim' => $m ? $m->nim : null,
+                'jurusan' => $m ? $m->jurusan : null,
+                'angkatan' => $m ? $m->angkatan : null,
+                'foto_profil' => $u ? $u->foto_profil : null,
+            ],
+            'last_message' => [
+                'id' => (string) $last->id,
+                'conversation_id' => $convId,
+                'sender_id' => (string) $last->pengirim_id,
+                'receiver_id' => (string) $last->penerima_id,
+                'body' => (string) $last->pesan,
+                'sent_at' => $sentAt,
+                'dibaca' => (bool) $last->dibaca,
+                'local_status' => $last->dibaca ? 'read' : 'sent',
+            ],
+            'updated_at' => $sentAt,
+            'is_group' => false,
+            'group_name' => $partnerName,
+            'group_avatar' => $u ? $u->foto_profil : null,
+            'is_pinned' => false,
+            'unread_count' => (int) $convData['unread_count'],
+        ];
+    }
+
+    return response()->json([
+        'success' => true,
+        'data' => $conversations,
+    ]);
+});
+
+// Mengambil riwayat chat dua mahasiswa
+Route::get('/chat/{id1}/{id2}', function ($id1, $id2) {
+    $id1 = (int) preg_replace('/\D/', '', (string) $id1);
+    $id2 = (int) preg_replace('/\D/', '', (string) $id2);
+
+    if (!$id1 || !$id2) {
+        return response()->json([
+            'success' => true,
+            'data' => [],
+        ]);
+    }
+
+    $messages = DB::table('chat')
+        ->where(function ($query) use ($id1, $id2) {
+            $query->where('pengirim_id', $id1)
+                  ->where('penerima_id', $id2);
+        })
+        ->orWhere(function ($query) use ($id1, $id2) {
+            $query->where('pengirim_id', $id2)
+                  ->where('penerima_id', $id1);
+        })
+        ->orderBy('waktu', 'asc')
+        ->get();
+
+    $messages->transform(function ($item) {
+        $item->dibaca = (bool) $item->dibaca;
+        $item->waktu = \Carbon\Carbon::parse($item->waktu, 'Asia/Jakarta')->toIso8601String();
+        return $item;
+    });
+
+    return response()->json([
+        'success' => true,
+        'data' => $messages,
     ]);
 });
 
@@ -37,6 +287,9 @@ Route::post('/login', function (Request $request) {
         ], 401);
     }
 
+    $mhs = DB::table('mahasiswa')->where('id', $user->id)->first();
+    $profil = DB::table('profil')->where('user_id', $user->id)->first();
+
     return response()->json([
         'success' => true,
         'data' => [
@@ -44,54 +297,1042 @@ Route::post('/login', function (Request $request) {
             'nama' => $user->nama,
             'email' => $user->email,
             'status' => $user->status,
+            'foto_profil' => $user->foto_profil,
+            'nim' => $mhs ? $mhs->nim : null,
+            'jurusan' => $mhs ? $mhs->jurusan : null,
+            'angkatan' => $mhs ? $mhs->angkatan : null,
+            'bio' => $profil ? $profil->bio : null,
+            'keahlian' => $profil ? $profil->keahlian : null,
+            'student_profile_id' => (string) $user->id,
         ],
     ]);
 });
 
-// Endpoint untuk mengambil data mahasiswa
-Route::get('/mahasiswa', function () {
-    $mahasiswa = DB::table('mahasiswa as m')
-        ->leftJoin('users as u', 'm.id', '=', 'u.id')
-        ->select(
-            'm.id',
-            'm.nim',
-            'm.jurusan',
-            'm.angkatan',
-            'u.nama',
-            'u.email'
-        )
-        ->orderBy('m.id')
-        ->get();
+// Helper function untuk membaca metadata profil secara adaptif
+if (!function_exists('getAdaptiveProfileData')) {
+    function getAdaptiveProfileData($user, $mhs, $profil) {
+        $extra = [];
+        if ($profil && !empty($profil->pengalaman)) {
+            $decoded = json_decode($profil->pengalaman, true);
+            if (is_array($decoded)) {
+                $extra = $decoded;
+            }
+        }
+
+        $ketersediaan = 'tersedia';
+        if ($profil && isset($profil->ketersediaan) && !empty($profil->ketersediaan)) {
+            $ketersediaan = strtolower($profil->ketersediaan);
+        } elseif (isset($extra['ketersediaan']) && !empty($extra['ketersediaan'])) {
+            $ketersediaan = strtolower($extra['ketersediaan']);
+        }
+        if (!in_array($ketersediaan, ['tersedia', 'terbatas', 'sibuk'])) {
+            $ketersediaan = 'tersedia';
+        }
+
+        $ipk = 3.50;
+        if ($profil && isset($profil->ipk) && $profil->ipk !== null) {
+            $ipk = (float) $profil->ipk;
+        } elseif (isset($extra['ipk']) && $extra['ipk'] !== null) {
+            $ipk = (float) $extra['ipk'];
+        }
+
+        $minat = '';
+        if ($profil && isset($profil->minat) && $profil->minat !== null) {
+            $minat = (string) $profil->minat;
+        } elseif (isset($extra['minat']) && $extra['minat'] !== null) {
+            $minat = (string) $extra['minat'];
+        }
+
+        $tautan = '';
+        if ($profil && isset($profil->tautan) && $profil->tautan !== null) {
+            $tautan = (string) $profil->tautan;
+        } elseif (isset($extra['tautan']) && $extra['tautan'] !== null) {
+            $tautan = (string) $extra['tautan'];
+        }
+
+        $fotoProfil = $user ? $user->foto_profil : null;
+        if (!empty($fotoProfil) && str_starts_with($fotoProfil, 'blob:')) {
+            $fotoProfil = null;
+        }
+
+        $host = request()?->getSchemeAndHttpHost() ?: url('/');
+        $avatarUrl = null;
+        if (!empty($fotoProfil)) {
+            if (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://')) {
+                $avatarUrl = $fotoProfil;
+            } else {
+                $avatarUrl = rtrim($host, '/') . '/' . ltrim($fotoProfil, '/');
+            }
+        }
+
+        $skills = [];
+        $keahlianStr = $profil ? ($profil->keahlian ?? '') : '';
+        if (!empty($keahlianStr)) {
+            $skills = array_values(array_filter(array_map('trim', explode(',', $keahlianStr))));
+        }
+
+        $interests = [];
+        if (!empty($minat)) {
+            $interests = array_values(array_filter(array_map('trim', explode(',', $minat))));
+        }
+
+        $portfolioItems = [];
+        if ($profil && !empty($profil->portofolio)) {
+            $portoDecoded = json_decode($profil->portofolio, true);
+            if (is_array($portoDecoded)) {
+                $portfolioItems = array_map(function ($it) use ($host) {
+                    if (!empty($it['link']) && !str_starts_with($it['link'], 'http')) {
+                        $it['link'] = rtrim($host, '/') . '/' . ltrim($it['link'], '/');
+                    }
+                    if (!empty($it['file_url']) && !str_starts_with($it['file_url'], 'http')) {
+                        $it['file_url'] = rtrim($host, '/') . '/' . ltrim($it['file_url'], '/');
+                    }
+                    $status = $it['verification_status'] ?? $it['status'] ?? 'menunggu';
+                    $it['verification_status'] = $status;
+                    $it['status'] = $status;
+                    $it['reviewer_notes'] = $it['reviewer_notes'] ?? null;
+                    $it['verified_at'] = $it['verified_at'] ?? null;
+                    $it['verified_by'] = $it['verified_by'] ?? null;
+                    return $it;
+                }, $portoDecoded);
+            } else {
+                $rawLink = str_starts_with($profil->portofolio, 'http')
+                    ? $profil->portofolio
+                    : rtrim($host, '/') . '/' . ltrim($profil->portofolio, '/');
+                $portfolioItems = [
+                    [
+                        'id' => 'porto-1',
+                        'title' => 'Portofolio Utama',
+                        'link' => $rawLink,
+                        'file_url' => $rawLink,
+                        'description' => $extra['deskripsi_portofolio'] ?? 'Berkas portofolio mahasiswa',
+                        'verification_status' => 'menunggu',
+                        'status' => 'menunggu',
+                        'reviewer_notes' => null,
+                        'verified_at' => null,
+                        'verified_by' => null,
+                    ]
+                ];
+            }
+        }
+
+        $links = [];
+        if (!empty($tautan)) {
+            $links = array_values(array_filter(array_map('trim', explode(',', $tautan))));
+        }
+
+        $savedProjects = $extra['saved_projects'] ?? $extra['bookmarks'] ?? [];
+        if (!is_array($savedProjects)) {
+            $savedProjects = [];
+        }
+
+        $userId = (int) ($user ? $user->id : 0);
+        $statusTeam = 'Belum Ada Tim';
+        $activeProjectId = null;
+        $activeProjectName = null;
+
+        if ($userId > 0) {
+            $owned = DB::table('proyek')
+                ->where('pembuat_id', $userId)
+                ->whereIn('status', ['open', 'aktif', 'berjalan'])
+                ->first();
+            if ($owned) {
+                $statusTeam = 'Ketua Tim';
+                $activeProjectId = (string) $owned->id;
+                $activeProjectName = $owned->nama_proyek ?? 'Proyek #' . $owned->id;
+            } else {
+                $accepted = DB::table('pengajuan as p')
+                    ->join('proyek as pr', 'p.proyek_id', '=', 'pr.id')
+                    ->where('p.user_id', $userId)
+                    ->where('p.status', 'diterima')
+                    ->select('pr.id', 'pr.nama_proyek')
+                    ->first();
+                if ($accepted) {
+                    $statusTeam = 'Anggota Tim';
+                    $activeProjectId = (string) $accepted->id;
+                    $activeProjectName = $accepted->nama_proyek ?? 'Proyek #' . $accepted->id;
+                }
+            }
+        }
+
+        return [
+            'id' => (string) ($user ? $user->id : ''),
+            'user_id' => (int) ($user ? $user->id : 0),
+            'nim' => $mhs ? $mhs->nim : '-',
+            'nama' => $user ? $user->nama : '',
+            'full_name' => $user ? $user->nama : '',
+            'email' => $user ? $user->email : '',
+            'jurusan' => $mhs ? $mhs->jurusan : 'Teknik Informatika',
+            'study_program' => $mhs ? $mhs->jurusan : 'Teknik Informatika',
+            'angkatan' => (int) ($mhs && $mhs->angkatan ? $mhs->angkatan : 2024),
+            'cohort_year' => (int) ($mhs && $mhs->angkatan ? $mhs->angkatan : 2024),
+            'foto_profil' => $avatarUrl ?: $fotoProfil,
+            'avatar_url' => $avatarUrl,
+            'bio' => $profil ? ($profil->bio ?? '') : '',
+            'keahlian' => $keahlianStr,
+            'skills' => $skills,
+            'minat' => $minat,
+            'interests' => $interests,
+            'ketersediaan' => $ketersediaan,
+            'availability' => ucfirst($ketersediaan),
+            'ipk' => $ipk,
+            'gpa' => $ipk,
+            'tautan' => $tautan,
+            'links' => $links,
+            'portfolio_links' => $links,
+            'portfolio_items' => $portfolioItems,
+            'status_team' => $statusTeam,
+            'active_project_id' => $activeProjectId,
+            'active_project_name' => $activeProjectName,
+            'portofolio' => $profil ? ($profil->portofolio ?? '') : '',
+            'pengalaman' => $profil ? ($profil->pengalaman ?? '') : '',
+            'saved_projects' => array_values(array_map('strval', $savedProjects)),
+            'bookmarks' => array_values(array_map('strval', $savedProjects)),
+        ];
+    }
+}
+
+// Endpoint untuk mengambil detail profil satu mahasiswa berdasarkan ID
+Route::get('/mahasiswa/{id}', function ($id) {
+    $user = DB::table('users')->where('id', $id)->first();
+    if (!$user) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Mahasiswa tidak ditemukan',
+        ], 404);
+    }
+
+    $mhs = DB::table('mahasiswa')->where('id', $id)->first();
+    $profil = DB::table('profil')->where('user_id', $id)->first();
+
+    $data = getAdaptiveProfileData($user, $mhs, $profil);
 
     return response()->json([
         'success' => true,
-        'data' => $mahasiswa,
+        'data' => $data,
     ]);
 });
 
-// Endpoint untuk mengambil data proyek
-Route::get('/proyek', function () {
-    $proyek = DB::table('proyek as p')
-        ->leftJoin('users as u', 'p.pembuat_id', '=', 'u.id')
-        ->leftJoin('kategori as k', 'p.kategori_id', '=', 'k.id')
-        ->select(
-            'p.id',
-            'p.pembuat_id',
-            'p.kategori_id',
-            'p.nama_proyek',
-            'p.deskripsi',
-            'p.status',
-            'p.tanggal_buat',
-            'u.nama as nama_pembuat',
-            'u.email as email_pembuat'
-        )
-        ->orderByDesc('p.tanggal_buat')
+// Endpoint untuk mengambil data seluruh mahasiswa
+Route::get('/mahasiswa', function () {
+    $users = DB::table('users as u')
+        ->leftJoin('mahasiswa as m', 'u.id', '=', 'm.id')
+        ->leftJoin('profil as pr', 'u.id', '=', 'pr.user_id')
+        ->select('u.id as user_id', 'u.nama', 'u.email', 'u.foto_profil', 'm.nim', 'm.jurusan', 'm.angkatan', 'pr.bio', 'pr.keahlian', 'pr.portofolio', 'pr.pengalaman')
+        ->orderBy('u.id')
         ->get();
+
+    $result = $users->map(function ($row) {
+        $userObj = (object) [
+            'id' => $row->user_id,
+            'nama' => $row->nama,
+            'email' => $row->email,
+            'foto_profil' => $row->foto_profil,
+        ];
+        $mhsObj = (object) [
+            'id' => $row->user_id,
+            'nim' => $row->nim ?? '-',
+            'jurusan' => $row->jurusan ?? 'Teknik Informatika',
+            'angkatan' => $row->angkatan ?? 2024,
+        ];
+        $profilObj = (object) [
+            'user_id' => $row->user_id,
+            'bio' => $row->bio,
+            'keahlian' => $row->keahlian,
+            'portofolio' => $row->portofolio,
+            'pengalaman' => $row->pengalaman,
+        ];
+        return getAdaptiveProfileData($userObj, $mhsObj, $profilObj);
+    });
 
     return response()->json([
         'success' => true,
-        'data' => $proyek,
+        'data' => $result,
+    ]);
+});
+
+// Endpoint untuk memperbarui profil mahasiswa (Bio, Keahlian, Minat, Ketersediaan, IPK, Tautan)
+Route::match(['post', 'put'], '/mahasiswa/{id}', function (Request $request, $id) {
+    $user = DB::table('users')->where('id', $id)->first();
+    if (!$user) {
+        return response()->json(['success' => false, 'message' => 'Mahasiswa tidak ditemukan'], 404);
+    }
+
+    $validator = Validator::make($request->all(), [
+        'bio' => 'nullable|string',
+        'keahlian' => 'nullable',
+        'skills' => 'nullable',
+        'minat' => 'nullable',
+        'interests' => 'nullable',
+        'ketersediaan' => 'nullable|string',
+        'availability' => 'nullable|string',
+        'ipk' => 'nullable|numeric|min:0.00|max:4.00',
+        'gpa' => 'nullable|numeric|min:0.00|max:4.00',
+        'tautan' => 'nullable',
+        'links' => 'nullable',
+        'portfolio_links' => 'nullable',
+        'foto_profil' => 'nullable|string',
+        'avatar_url' => 'nullable|string',
+    ]);
+
+    if ($validator->fails()) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Validasi gagal',
+            'errors' => $validator->errors(),
+        ], 422);
+    }
+
+    // 1. Keahlian
+    $skills = $request->input('skills') ?? $request->input('keahlian');
+    $skillsStr = is_array($skills) ? implode(', ', array_filter(array_map('trim', $skills))) : (string) ($skills ?? '');
+
+    // 2. Minat Topik
+    $interests = $request->input('interests') ?? $request->input('minat');
+    $interestsStr = is_array($interests) ? implode(', ', array_filter(array_map('trim', $interests))) : (string) ($interests ?? '');
+
+    // 3. Ketersediaan Waktu (tersedia, terbatas, sibuk)
+    $avail = strtolower($request->input('ketersediaan') ?? $request->input('availability') ?? 'tersedia');
+    if (!in_array($avail, ['tersedia', 'terbatas', 'sibuk'])) {
+        $avail = 'tersedia';
+    }
+
+    // 4. IPK (0.00 - 4.00)
+    $ipk = $request->input('ipk') ?? $request->input('gpa');
+    $ipkVal = $ipk !== null ? round((float) $ipk, 2) : 3.50;
+    if ($ipkVal < 0) $ipkVal = 0.00;
+    if ($ipkVal > 4) $ipkVal = 4.00;
+
+    // 5. Tautan Eksternal (GitHub, LinkedIn, Website, dll.)
+    $links = $request->input('links') ?? $request->input('portfolio_links') ?? $request->input('tautan');
+    $linksStr = is_array($links) ? implode(', ', array_filter(array_map('trim', $links))) : (string) ($links ?? '');
+
+    // 6. Foto Profil (jika dikirim via string/URL)
+    $avatar = $request->input('foto_profil') ?? $request->input('avatar_url');
+    if (!empty($avatar) && !str_starts_with($avatar, 'blob:')) {
+        if (str_contains($avatar, 'uploads/avatars/')) {
+            $parts = explode('uploads/avatars/', $avatar);
+            $avatar = 'uploads/avatars/' . end($parts);
+        }
+        DB::table('users')->where('id', $id)->update(['foto_profil' => $avatar]);
+    }
+
+    // 7. Simpan ke tabel profil
+    $profil = DB::table('profil')->where('user_id', $id)->first();
+    $extra = [];
+    if ($profil && !empty($profil->pengalaman)) {
+        $decoded = json_decode($profil->pengalaman, true);
+        if (is_array($decoded)) {
+            $extra = $decoded;
+        }
+    }
+    $extra['ketersediaan'] = $avail;
+    $extra['ipk'] = $ipkVal;
+    $extra['minat'] = $interestsStr;
+    $extra['tautan'] = $linksStr;
+
+    if ($request->has('saved_projects')) {
+        $savedP = (array) $request->input('saved_projects');
+        $extra['saved_projects'] = $savedP;
+        $extra['bookmarks'] = $savedP;
+    } elseif ($request->has('bookmarks')) {
+        $savedP = (array) $request->input('bookmarks');
+        $extra['bookmarks'] = $savedP;
+        $extra['saved_projects'] = $savedP;
+    }
+
+    $updateData = [
+        'bio' => $request->input('bio') ?? ($profil ? $profil->bio : ''),
+        'keahlian' => $skillsStr,
+        'pengalaman' => json_encode($extra),
+    ];
+
+    if ($request->has('portfolio_items') && !empty($request->input('portfolio_items'))) {
+        $pItems = $request->input('portfolio_items');
+        $updateData['portofolio'] = is_array($pItems) ? json_encode($pItems) : (string) $pItems;
+    }
+
+    if (Schema::hasColumn('profil', 'ketersediaan')) $updateData['ketersediaan'] = $avail;
+    if (Schema::hasColumn('profil', 'ipk')) $updateData['ipk'] = $ipkVal;
+    if (Schema::hasColumn('profil', 'minat')) $updateData['minat'] = $interestsStr;
+    if (Schema::hasColumn('profil', 'tautan')) $updateData['tautan'] = $linksStr;
+
+    if ($profil) {
+        DB::table('profil')->where('user_id', $id)->update($updateData);
+    } else {
+        $updateData['user_id'] = $id;
+        DB::table('profil')->insert($updateData);
+    }
+
+    $updatedMhs = DB::table('mahasiswa')->where('id', $id)->first();
+    $updatedUser = DB::table('users')->where('id', $id)->first();
+    $updatedProfil = DB::table('profil')->where('user_id', $id)->first();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Profil berhasil diperbarui',
+        'data' => getAdaptiveProfileData($updatedUser, $updatedMhs, $updatedProfil),
+    ]);
+});
+
+// Endpoint upload foto profil (Multipart)
+Route::post('/mahasiswa/{id}/avatar', function (Request $request, $id) {
+    $request->validate([
+        'foto' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'avatar' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'file' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+    ]);
+
+    $file = $request->file('foto') ?? $request->file('avatar') ?? $request->file('file');
+    if (!$file) {
+        return response()->json(['success' => false, 'message' => 'Berkas gambar tidak ditemukan'], 400);
+    }
+
+    $user = DB::table('users')->where('id', $id)->first();
+    if (!$user) {
+        return response()->json(['success' => false, 'message' => 'Mahasiswa tidak ditemukan'], 404);
+    }
+
+    $destination = public_path('uploads/avatars');
+    File::ensureDirectoryExists($destination, 0755, true);
+
+    $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+    $filename = 'avatar_' . $id . '_' . time() . '_' . Str::random(6) . '.' . $ext;
+    $targetFullPath = $destination . DIRECTORY_SEPARATOR . $filename;
+    $sourcePath = $file->getRealPath();
+
+    if ($sourcePath && file_exists($sourcePath)) {
+        if (!@copy($sourcePath, $targetFullPath)) {
+            $streamIn = fopen($sourcePath, 'rb');
+            $streamOut = fopen($targetFullPath, 'wb');
+            if ($streamIn && $streamOut) {
+                stream_copy_to_stream($streamIn, $streamOut);
+                fclose($streamIn);
+                fclose($streamOut);
+            } else {
+                $file->move($destination, $filename);
+            }
+        }
+    } else {
+        $file->move($destination, $filename);
+    }
+
+    @chmod($targetFullPath, 0644);
+
+    $relativePath = 'uploads/avatars/' . $filename;
+    $oldAvatar = $user->foto_profil;
+
+    DB::table('users')->where('id', $id)->update(['foto_profil' => $relativePath]);
+
+    // Hapus avatar lama jika file lokal
+    if (!empty($oldAvatar) && !str_starts_with($oldAvatar, 'http') && str_contains($oldAvatar, 'uploads/avatars/')) {
+        $oldFile = public_path($oldAvatar);
+        if (file_exists($oldFile) && $oldFile !== $targetFullPath) {
+            @unlink($oldFile);
+        }
+    }
+
+    $host = request()?->getSchemeAndHttpHost() ?: url('/');
+    $fullAvatarUrl = rtrim($host, '/') . '/' . ltrim($relativePath, '/');
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Foto profil berhasil diunggah',
+        'data' => [
+            'foto_profil' => $fullAvatarUrl,
+            'avatar_url' => $fullAvatarUrl,
+            'relative_path' => $relativePath,
+        ],
+        'avatar_url' => $fullAvatarUrl,
+    ]);
+});
+
+// Endpoint upload portofolio (Multipart / Tautan)
+Route::post('/mahasiswa/{id}/portofolio', function (Request $request, $id) {
+    $request->validate([
+        'file' => 'nullable|file|mimes:pdf,docx,doc,zip,jpg,png,jpeg|max:10240',
+        'dokumen' => 'nullable|file|mimes:pdf,docx,doc,zip,jpg,png,jpeg|max:10240',
+        'portofolio' => 'nullable|file|mimes:pdf,docx,doc,zip,jpg,png,jpeg|max:10240',
+        'title' => 'nullable|string|max:255',
+        'description' => 'nullable|string',
+        'link' => 'nullable|url',
+    ]);
+
+    $file = $request->file('file') ?? $request->file('dokumen') ?? $request->file('portofolio');
+    $title = $request->input('title') ?: ($file ? $file->getClientOriginalName() : 'Portofolio Tautan');
+    $desc = $request->input('description') ?: 'Berkas portofolio mahasiswa';
+    $link = $request->input('link') ?: '';
+    $type = $file ? 'file' : 'link';
+    $safeName = null;
+
+    if ($file) {
+        $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '', $file->getClientOriginalName());
+        if (empty($safeName)) {
+            $safeName = 'dokumen.' . ($file->getClientOriginalExtension() ?: 'pdf');
+        }
+        $filename = 'porto_' . $id . '_' . time() . '_' . Str::random(6) . '_' . $safeName;
+        $destination = public_path('uploads/portfolios');
+        File::ensureDirectoryExists($destination, 0755, true);
+
+        $targetFullPath = $destination . DIRECTORY_SEPARATOR . $filename;
+        $sourcePath = $file->getRealPath();
+
+        if ($sourcePath && file_exists($sourcePath)) {
+            if (!@copy($sourcePath, $targetFullPath)) {
+                $streamIn = fopen($sourcePath, 'rb');
+                $streamOut = fopen($targetFullPath, 'wb');
+                if ($streamIn && $streamOut) {
+                    stream_copy_to_stream($streamIn, $streamOut);
+                    fclose($streamIn);
+                    fclose($streamOut);
+                } else {
+                    $file->move($destination, $filename);
+                }
+            }
+        } else {
+            $file->move($destination, $filename);
+        }
+
+        @chmod($targetFullPath, 0644);
+
+        $relativePath = 'uploads/portfolios/' . $filename;
+        $link = url($relativePath);
+    }
+
+    $profil = DB::table('profil')->where('user_id', $id)->first();
+    $currentItems = [];
+    if ($profil && !empty($profil->portofolio)) {
+        $decoded = json_decode($profil->portofolio, true);
+        if (is_array($decoded)) {
+            $currentItems = $decoded;
+        }
+    }
+
+    $newItem = [
+        'id' => 'porto-' . uniqid(),
+        'title' => $title,
+        'link' => $link,
+        'file_name' => $safeName,
+        'file_url' => $link,
+        'type' => $type,
+        'description' => $desc,
+        'uploaded_at' => now()->toIso8601String(),
+        'verification_status' => 'menunggu',
+        'status' => 'menunggu',
+        'reviewer_notes' => null,
+        'verified_at' => null,
+        'verified_by' => null,
+    ];
+    $currentItems[] = $newItem;
+
+    if ($profil) {
+        DB::table('profil')->where('user_id', $id)->update([
+            'portofolio' => json_encode($currentItems),
+        ]);
+    } else {
+        DB::table('profil')->insert([
+            'user_id' => $id,
+            'portofolio' => json_encode($currentItems),
+        ]);
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Portofolio berhasil ditambahkan',
+        'data' => $newItem,
+        'items' => $currentItems,
+    ]);
+});
+
+// Endpoint hapus item portofolio
+Route::delete('/mahasiswa/{id}/portofolio/{itemId}', function ($id, $itemId) {
+    $profil = DB::table('profil')->where('user_id', $id)->first();
+    if (!$profil || empty($profil->portofolio)) {
+        return response()->json(['success' => false, 'message' => 'Portofolio tidak ditemukan'], 404);
+    }
+
+    $items = json_decode($profil->portofolio, true);
+    if (!is_array($items)) {
+        return response()->json(['success' => false, 'message' => 'Format portofolio tidak valid'], 400);
+    }
+
+    $filtered = [];
+    foreach ($items as $item) {
+        if (($item['id'] ?? '') === $itemId) {
+            if (!empty($item['link']) && str_contains($item['link'], 'uploads/portfolios/')) {
+                $parts = explode('uploads/portfolios/', $item['link']);
+                $filePath = public_path('uploads/portfolios/' . end($parts));
+                if (file_exists($filePath)) {
+                    @unlink($filePath);
+                }
+            }
+        } else {
+            $filtered[] = $item;
+        }
+    }
+
+    DB::table('profil')->where('user_id', $id)->update([
+        'portofolio' => json_encode(array_values($filtered)),
+    ]);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Portofolio berhasil dihapus',
+        'items' => array_values($filtered),
+    ]);
+});
+
+// Endpoint Admin: Verifikasi / Revisi Portofolio Mahasiswa
+Route::post('/admin/portofolio/verify', function (Request $request) {
+    $validator = Validator::make($request->all(), [
+        'student_id' => 'required',
+        'portfolio_id' => 'required|string',
+        'status' => 'required|string|in:terverifikasi,revisi,menunggu,verified,revision,pending',
+        'reviewer_notes' => 'nullable|string',
+        'notes' => 'nullable|string',
+    ]);
+
+    if ($validator->fails()) {
+        return response()->json([
+            'success' => false,
+            'message' => $validator->errors()->first(),
+        ], 422);
+    }
+
+    $studentId = (int) $request->input('student_id');
+    $portfolioId = (string) $request->input('portfolio_id');
+    $inputStatus = strtolower($request->input('status'));
+
+    $status = match ($inputStatus) {
+        'terverifikasi', 'verified' => 'terverifikasi',
+        'revisi', 'revision' => 'revisi',
+        default => 'menunggu',
+    };
+
+    $notes = $request->input('reviewer_notes') ?? $request->input('notes') ?? '';
+    if ($status === 'revisi' && empty(trim($notes))) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Catatan revisi wajib diisi oleh Admin ketika meminta revisi.',
+        ], 422);
+    }
+
+    $profil = DB::table('profil')->where('user_id', $studentId)->first();
+    if (!$profil || empty($profil->portofolio)) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Data portofolio mahasiswa tidak ditemukan.',
+        ], 404);
+    }
+
+    $items = json_decode($profil->portofolio, true);
+    if (!is_array($items)) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Format data portofolio tidak valid.',
+        ], 500);
+    }
+
+    $found = false;
+    $updatedItem = null;
+    $adminName = auth()->user()?->nama ?? auth()->user()?->name ?? 'Administrator PJBL';
+
+    foreach ($items as &$item) {
+        if (($item['id'] ?? '') === $portfolioId) {
+            $item['verification_status'] = $status;
+            $item['status'] = $status;
+            $item['reviewer_notes'] = $status === 'revisi' ? $notes : ($status === 'terverifikasi' ? ($notes ?: 'Portofolio telah disetujui (ACC) dan divalidasi resmi.') : null);
+            $item['verified_at'] = now()->toIso8601String();
+            $item['verified_by'] = $adminName;
+            $found = true;
+            $updatedItem = $item;
+            break;
+        }
+    }
+
+    if (!$found) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Portofolio dengan ID tersebut tidak ditemukan.',
+        ], 404);
+    }
+
+    DB::table('profil')->where('user_id', $studentId)->update([
+        'portofolio' => json_encode($items),
+    ]);
+
+    return response()->json([
+        'success' => true,
+        'message' => $status === 'terverifikasi'
+            ? 'Portofolio berhasil disetujui (Terverifikasi)!'
+            : 'Permintaan revisi portofolio berhasil disimpan!',
+        'data' => [
+            'student_id' => $studentId,
+            'item' => $updatedItem,
+            'items' => $items,
+        ],
+    ]);
+});
+
+// Endpoint toggle simpan proyek (Bookmark)
+Route::post('/proyek/{id}/bookmark', function (Request $request, $id) {
+    $userId = $request->input('user_id') ?: auth()->id();
+    if (!$userId) {
+        return response()->json(['success' => false, 'message' => 'Identitas mahasiswa diperlukan'], 401);
+    }
+
+    if (Schema::hasTable('student_bookmarks')) {
+        $existing = DB::table('student_bookmarks')
+            ->where('user_id', $userId)
+            ->where('proyek_id', $id)
+            ->first();
+
+        if ($existing) {
+            DB::table('student_bookmarks')->where('id', $existing->id)->delete();
+            return response()->json([
+                'success' => true,
+                'bookmarked' => false,
+                'message' => 'Proyek dihapus dari tersimpan',
+            ]);
+        } else {
+            DB::table('student_bookmarks')->insert([
+                'user_id' => $userId,
+                'proyek_id' => $id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            return response()->json([
+                'success' => true,
+                'bookmarked' => true,
+                'message' => 'Proyek berhasil disimpan',
+            ]);
+        }
+    } else {
+        // Fallback adaptif ke profil.pengalaman jika tabel student_bookmarks belum dibuat
+        $profil = DB::table('profil')->where('user_id', $userId)->first();
+        $extra = [];
+        if ($profil && !empty($profil->pengalaman)) {
+            $decoded = json_decode($profil->pengalaman, true);
+            if (is_array($decoded)) {
+                $extra = $decoded;
+            }
+        }
+        $bookmarks = isset($extra['bookmarks']) && is_array($extra['bookmarks']) ? $extra['bookmarks'] : [];
+        $projIdStr = (string) $id;
+
+        if (in_array($projIdStr, $bookmarks)) {
+            $bookmarks = array_values(array_filter($bookmarks, fn($b) => (string)$b !== $projIdStr));
+            $isBookmarked = false;
+            $msg = 'Proyek dihapus dari tersimpan';
+        } else {
+            $bookmarks[] = $projIdStr;
+            $bookmarks = array_values(array_unique($bookmarks));
+            $isBookmarked = true;
+            $msg = 'Proyek berhasil disimpan';
+        }
+
+        $extra['bookmarks'] = $bookmarks;
+        if ($profil) {
+            DB::table('profil')->where('user_id', $userId)->update(['pengalaman' => json_encode($extra)]);
+        } else {
+            DB::table('profil')->insert(['user_id' => $userId, 'pengalaman' => json_encode($extra)]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'bookmarked' => $isBookmarked,
+            'message' => $msg,
+        ]);
+    }
+});
+
+// Endpoint untuk mengambil ID proyek yang disimpan mahasiswa
+Route::get('/mahasiswa/{id}/bookmarks', function ($id) {
+    if (Schema::hasTable('student_bookmarks')) {
+        $ids = DB::table('student_bookmarks')
+            ->where('user_id', $id)
+            ->pluck('proyek_id')
+            ->map(fn($v) => (string) $v)
+            ->all();
+
+        return response()->json([
+            'success' => true,
+            'ids' => $ids,
+        ]);
+    }
+
+    $profil = DB::table('profil')->where('user_id', $id)->first();
+    $ids = [];
+    if ($profil && !empty($profil->pengalaman)) {
+        $decoded = json_decode($profil->pengalaman, true);
+        if (is_array($decoded) && isset($decoded['bookmarks']) && is_array($decoded['bookmarks'])) {
+            $ids = array_map('strval', $decoded['bookmarks']);
+        }
+    }
+
+    return response()->json([
+        'success' => true,
+        'ids' => $ids,
+    ]);
+});
+
+// Endpoint untuk mengambil data proyek beserta profil lengkap pembuatnya, kapasitas, dan anggota
+Route::get('/proyek', function () {
+    $hasMemberSlots = Schema::hasColumn('proyek', 'member_slots');
+    $query = DB::table('proyek as p')
+        ->leftJoin('users as u', 'p.pembuat_id', '=', 'u.id')
+        ->leftJoin('mahasiswa as m', 'p.pembuat_id', '=', 'm.id')
+        ->leftJoin('profil as pr', 'p.pembuat_id', '=', 'pr.user_id')
+        ->leftJoin('kategori as k', 'p.kategori_id', '=', 'k.id');
+
+    $selectCols = [
+        'p.id',
+        'p.pembuat_id',
+        'p.kategori_id',
+        'p.nama_proyek',
+        'p.deskripsi',
+        'p.status',
+        'p.tanggal_buat',
+        'u.nama as nama_pembuat',
+        'u.email as email_pembuat',
+        'u.foto_profil as foto_pembuat',
+        'm.nim as nim_pembuat',
+        'm.jurusan as jurusan_pembuat',
+        'm.angkatan as angkatan_pembuat',
+        'pr.bio as bio_pembuat',
+        'pr.keahlian as keahlian_pembuat',
+        'k.nama_kategori'
+    ];
+    if ($hasMemberSlots) {
+        $selectCols[] = 'p.member_slots';
+    }
+
+    $projects = $query->select($selectCols)
+        ->orderByDesc('p.tanggal_buat')
+        ->get();
+
+    if ($projects->isEmpty()) {
+        return response()->json([
+            'success' => true,
+            'data' => [],
+        ]);
+    }
+
+    $projectIds = $projects->pluck('id')->all();
+
+    // 1. Ambil kriteria anggota untuk semua proyek
+    $criteriaByProject = DB::table('kriteria_anggota')
+        ->whereIn('proyek_id', $projectIds)
+        ->get()
+        ->groupBy('proyek_id');
+
+    // 2. Ambil pengajuan berstatus 'diterima' (hanya anggota yang benar-benar diterima)
+    $acceptedByProject = DB::table('pengajuan as p')
+        ->leftJoin('users as u', 'p.user_id', '=', 'u.id')
+        ->whereIn('p.proyek_id', $projectIds)
+        ->where('p.status', 'diterima')
+        ->select(
+            'p.id as application_id',
+            'p.proyek_id',
+            'p.user_id as student_id',
+            'p.jenis_pengajuan as role',
+            'p.tanggal as joined_at',
+            'u.nama as student_name',
+            'u.foto_profil as avatar_url'
+        )
+        ->get()
+        ->groupBy('proyek_id');
+
+    $formatted = $projects->map(function ($p) use ($criteriaByProject, $acceptedByProject) {
+        $criteria = $criteriaByProject->get($p->id, collect());
+        $accepted = $acceptedByProject->get($p->id, collect());
+
+        $memberSlots = 0;
+        if (isset($p->member_slots) && $p->member_slots !== null) {
+            $memberSlots = (int) $p->member_slots;
+        } else {
+            $memberSlots = (int) $criteria->sum(fn ($c) => (int) ($c->jumlah_anggota ?: 1));
+            if ($memberSlots <= 0) {
+                $memberSlots = 4;
+            }
+        }
+
+        $filledSlots = $accepted->count();
+        $remainingSlots = max(0, $memberSlots - $filledSlots);
+        $isFull = $filledSlots >= $memberSlots;
+
+        $requiredSkills = $criteria->pluck('keahlian')->filter()->values()->all();
+        if (empty($requiredSkills) && !empty($p->keahlian_pembuat)) {
+            $requiredSkills = array_values(array_filter(array_map('trim', explode(',', $p->keahlian_pembuat))));
+        }
+
+        $skillSlots = [];
+        foreach ($criteria as $c) {
+            if (!empty($c->keahlian)) {
+                $skillSlots[$c->keahlian] = (int) ($c->jumlah_anggota ?: 1);
+            }
+        }
+
+        $members = $accepted->map(function ($m) {
+            return [
+                'student_id' => (string) $m->student_id,
+                'role' => ($m->role && $m->role !== 'lamaran' && $m->role !== 'undangan') ? $m->role : 'Anggota Tim',
+                'student_name' => $m->student_name,
+                'avatar_url' => $m->avatar_url,
+                'joined_at' => $m->joined_at ? Carbon\Carbon::parse($m->joined_at)->toIso8601String() : now()->toIso8601String(),
+            ];
+        })->values()->all();
+
+        $data = (array) $p;
+        $data['member_slots'] = $memberSlots;
+        $data['filled_slots'] = $filledSlots;
+        $data['remaining_slots'] = $remainingSlots;
+        $data['is_full'] = $isFull;
+        $data['required_skills'] = $requiredSkills;
+        $data['skill_slots'] = !empty($skillSlots) ? $skillSlots : null;
+        $data['members'] = $members;
+
+        return $data;
+    });
+
+    return response()->json([
+        'success' => true,
+        'data' => $formatted,
+    ]);
+});
+
+Route::get('/proyek/{id}', function ($id) {
+    $hasMemberSlots = Schema::hasColumn('proyek', 'member_slots');
+    $selectCols = [
+        'p.id',
+        'p.pembuat_id',
+        'p.kategori_id',
+        'p.nama_proyek',
+        'p.deskripsi',
+        'p.status',
+        'p.tanggal_buat',
+        'u.nama as nama_pembuat',
+        'u.email as email_pembuat',
+        'u.foto_profil as foto_pembuat',
+        'm.nim as nim_pembuat',
+        'm.jurusan as jurusan_pembuat',
+        'm.angkatan as angkatan_pembuat',
+        'pr.bio as bio_pembuat',
+        'pr.keahlian as keahlian_pembuat',
+        'k.nama_kategori'
+    ];
+    if ($hasMemberSlots) {
+        $selectCols[] = 'p.member_slots';
+    }
+
+    $p = DB::table('proyek as p')
+        ->leftJoin('users as u', 'p.pembuat_id', '=', 'u.id')
+        ->leftJoin('mahasiswa as m', 'p.pembuat_id', '=', 'm.id')
+        ->leftJoin('profil as pr', 'p.pembuat_id', '=', 'pr.user_id')
+        ->leftJoin('kategori as k', 'p.kategori_id', '=', 'k.id')
+        ->where('p.id', $id)
+        ->select($selectCols)
+        ->first();
+
+    if (!$p) {
+        return response()->json(['success' => false, 'message' => 'Proyek tidak ditemukan'], 404);
+    }
+
+    $criteria = DB::table('kriteria_anggota')->where('proyek_id', $id)->get();
+    $accepted = DB::table('pengajuan as p')
+        ->leftJoin('users as u', 'p.user_id', '=', 'u.id')
+        ->where('p.proyek_id', $id)
+        ->where('p.status', 'diterima')
+        ->select(
+            'p.id as application_id',
+            'p.proyek_id',
+            'p.user_id as student_id',
+            'p.jenis_pengajuan as role',
+            'p.tanggal as joined_at',
+            'u.nama as student_name',
+            'u.foto_profil as avatar_url'
+        )
+        ->get();
+
+    $memberSlots = 0;
+    if (isset($p->member_slots) && $p->member_slots !== null) {
+        $memberSlots = (int) $p->member_slots;
+    } else {
+        $memberSlots = (int) $criteria->sum(fn ($c) => (int) ($c->jumlah_anggota ?: 1));
+        if ($memberSlots <= 0) {
+            $memberSlots = 4;
+        }
+    }
+
+    $filledSlots = $accepted->count();
+    $remainingSlots = max(0, $memberSlots - $filledSlots);
+    $isFull = $filledSlots >= $memberSlots;
+
+    $requiredSkills = $criteria->pluck('keahlian')->filter()->values()->all();
+    if (empty($requiredSkills) && !empty($p->keahlian_pembuat)) {
+        $requiredSkills = array_values(array_filter(array_map('trim', explode(',', $p->keahlian_pembuat))));
+    }
+
+    $skillSlots = [];
+    foreach ($criteria as $c) {
+        if (!empty($c->keahlian)) {
+            $skillSlots[$c->keahlian] = (int) ($c->jumlah_anggota ?: 1);
+        }
+    }
+
+    $members = $accepted->map(function ($m) {
+        return [
+            'student_id' => (string) $m->student_id,
+            'role' => ($m->role && $m->role !== 'lamaran' && $m->role !== 'undangan') ? $m->role : 'Anggota Tim',
+            'student_name' => $m->student_name,
+            'avatar_url' => $m->avatar_url,
+            'joined_at' => $m->joined_at ? Carbon\Carbon::parse($m->joined_at)->toIso8601String() : now()->toIso8601String(),
+        ];
+    })->values()->all();
+
+    $data = (array) $p;
+    $data['member_slots'] = $memberSlots;
+    $data['filled_slots'] = $filledSlots;
+    $data['remaining_slots'] = $remainingSlots;
+    $data['is_full'] = $isFull;
+    $data['required_skills'] = $requiredSkills;
+    $data['skill_slots'] = !empty($skillSlots) ? $skillSlots : null;
+    $data['members'] = $members;
+
+    return response()->json([
+        'success' => true,
+        'data' => $data,
     ]);
 });
 
 Route::post('/proyek', [ProyekController::class, 'store']);
+
+// =========================================================================
+// PERMINTAAN BERGABUNG (JOIN REQUESTS)
+// =========================================================================
+Route::get('/join-requests/incoming/{userId}', [CollaborationController::class, 'getIncomingJoinRequests']);
+Route::get('/join-requests/project/{projectId}', [CollaborationController::class, 'getJoinRequestsByProject']);
+Route::get('/join-requests/outgoing/{userId}', [CollaborationController::class, 'getOutgoingJoinRequests']);
+Route::post('/join-requests', [CollaborationController::class, 'createJoinRequest']);
+Route::post('/join-requests/{id}/accept', [CollaborationController::class, 'acceptJoinRequest']);
+Route::post('/join-requests/{id}/reject', [CollaborationController::class, 'rejectJoinRequest']);
+Route::post('/join-requests/{id}/cancel', [CollaborationController::class, 'cancelJoinRequest']);
+Route::delete('/join-requests/{id}', [CollaborationController::class, 'cancelJoinRequest']);
+
+// =========================================================================
+// UNDANGAN BERGABUNG (INVITATIONS)
+// =========================================================================
+Route::get('/invitations/incoming/{userId}', [CollaborationController::class, 'getIncomingInvitations']);
+Route::get('/invitations/outgoing/{userId}', [CollaborationController::class, 'getOutgoingInvitations']);
+Route::post('/invitations', [CollaborationController::class, 'createInvitation']);
+Route::post('/invitations/{id}/accept', [CollaborationController::class, 'acceptInvitation']);
+Route::post('/invitations/{id}/reject', [CollaborationController::class, 'rejectInvitation']);
+Route::post('/invitations/{id}/cancel', [CollaborationController::class, 'cancelInvitation']);
+Route::delete('/invitations/{id}', [CollaborationController::class, 'cancelInvitation']);
+
+// =========================================================================
+// REKOMENDASI SAW (PROJECTS & CANDIDATES)
+// =========================================================================
+Route::get('/recommendations/projects/{studentId}', [CollaborationController::class, 'getProjectRecommendations']);
+Route::get('/recommendations/candidates/{projectId}', [CollaborationController::class, 'getCandidateRecommendations']);
+

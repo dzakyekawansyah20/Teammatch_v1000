@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/data/mock_seed_data.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -237,17 +238,19 @@ class _MyProjectsScreenState extends State<MyProjectsScreen>
                           ),
                           decoration: BoxDecoration(
                             color: p.isOpen
-                                ? const Color(0xFFE8F5E9)
+                                ? (p.isFull ? const Color(0xFFFEF3C7) : const Color(0xFFE8F5E9))
                                 : const Color(0xFFFFEBEE),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            p.status.label,
+                            p.isOpen
+                                ? (p.isFull ? 'Penuh' : 'Belum Penuh')
+                                : p.status.label,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: p.isOpen
-                                  ? const Color(0xFF2E7D32)
+                                  ? (p.isFull ? const Color(0xFFD97706) : const Color(0xFF2E7D32))
                                   : const Color(0xFFC62828),
                             ),
                           ),
@@ -358,16 +361,29 @@ class _MyProjectsScreenState extends State<MyProjectsScreen>
                                   ),
                                   avatar: CircleAvatar(
                                     backgroundColor: AppColors.primary,
-                                    child: Text(
-                                      (m.studentName?.isNotEmpty == true)
-                                          ? m.studentName![0]
-                                          : 'A',
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
+                                    backgroundImage: (m.avatarUrl != null &&
+                                            m.avatarUrl!.isNotEmpty)
+                                        ? AppImageHelper.getImageProvider(
+                                            m.avatarUrl,
+                                          )
+                                        : null,
+                                    child: (m.avatarUrl == null ||
+                                            m.avatarUrl!.isEmpty ||
+                                            AppImageHelper.getImageProvider(
+                                                  m.avatarUrl,
+                                                ) ==
+                                                null)
+                                        ? Text(
+                                            (m.studentName?.isNotEmpty == true)
+                                                ? m.studentName![0]
+                                                : 'A',
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          )
+                                        : null,
                                   ),
                                   label: Text(
                                     '${m.studentName ?? 'Anggota'} (${m.role})',
@@ -728,16 +744,29 @@ class _MyProjectsScreenState extends State<MyProjectsScreen>
                         CircleAvatar(
                           radius: 12,
                           backgroundColor: AppColors.secondary.withAlpha(30),
-                          child: Text(
-                            ownerProfile.fullName.isNotEmpty
-                                ? ownerProfile.fullName[0]
-                                : 'K',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.secondary,
-                            ),
-                          ),
+                          backgroundImage: (ownerProfile.avatarUrl != null &&
+                                  ownerProfile.avatarUrl!.isNotEmpty)
+                              ? AppImageHelper.getImageProvider(
+                                  ownerProfile.avatarUrl,
+                                )
+                              : null,
+                          child: (ownerProfile.avatarUrl == null ||
+                                  ownerProfile.avatarUrl!.isEmpty ||
+                                  AppImageHelper.getImageProvider(
+                                        ownerProfile.avatarUrl,
+                                      ) ==
+                                      null)
+                              ? Text(
+                                  ownerProfile.fullName.isNotEmpty
+                                      ? ownerProfile.fullName[0]
+                                      : 'K',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.secondary,
+                                  ),
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 8),
                         Text(

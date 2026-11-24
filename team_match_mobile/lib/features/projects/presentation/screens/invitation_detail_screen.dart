@@ -531,19 +531,19 @@ class _InvitationDetailScreenState extends State<InvitationDetailScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: (project?.status == ProjectStatus.open)
-                                ? AppColors.successLight
+                                ? (project?.isFull == true ? const Color(0xFFFEF3C7) : AppColors.successLight)
                                 : AppColors.surfaceVariant,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             (project?.status == ProjectStatus.open)
-                                ? 'Lowongan Buka'
+                                ? (project?.isFull == true ? 'Penuh' : 'Lowongan Buka')
                                 : 'Ditutup',
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                               color: (project?.status == ProjectStatus.open)
-                                  ? AppColors.success
+                                  ? (project?.isFull == true ? const Color(0xFF92400E) : AppColors.success)
                                   : AppColors.textMuted,
                             ),
                           ),

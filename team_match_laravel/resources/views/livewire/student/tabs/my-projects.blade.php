@@ -52,14 +52,14 @@
             @forelse($myInitiated as $p)
                 @php
                     $reqCount = \App\Models\JoinRequest::where('proyek_id', $p->id)
-                        ->where('jenis_pengajuan', 'lamaran')
-                        ->where('status', 'menunggu')
+                        ->where('jenis_pengajuan', '!=', 'undangan')
+                        ->whereIn('status', ['menunggu', 'pending'])
                         ->count();
                 @endphp
                 <div class="tm-card tm-card-blue-stroke" style="padding: 22px; background-color: #FFFFFF; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category }}</span>
+                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category ?: 'PJBL' }}</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 @if($reqCount > 0)
                                     <span class="badge badge-warning" style="font-size: 11px;">
@@ -172,7 +172,7 @@
                 <div class="tm-card tm-card-blue-stroke" style="padding: 22px; background-color: #FFFFFF; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category }}</span>
+                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category ?: 'PJBL' }}</span>
                             <span class="badge badge-success" style="font-size: 11px;">
                                 Anggota Aktif
                             </span>

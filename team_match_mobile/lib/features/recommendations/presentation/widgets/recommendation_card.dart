@@ -3,6 +3,7 @@ import '../../../../app/router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/skill_chip.dart';
 import '../../../profile/domain/models/student_profile.dart';
 import '../../domain/models/recommendation.dart';
@@ -337,14 +338,21 @@ class RecommendationCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: AppColors.primaryPale,
-                  child: Text(
-                    candidate.fullName.isNotEmpty ? candidate.fullName[0] : 'M',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
+                  backgroundImage: (candidate.avatarUrl != null && candidate.avatarUrl!.isNotEmpty)
+                      ? AppImageHelper.getImageProvider(candidate.avatarUrl)
+                      : null,
+                  child: (candidate.avatarUrl == null ||
+                          candidate.avatarUrl!.isEmpty ||
+                          AppImageHelper.getImageProvider(candidate.avatarUrl) == null)
+                      ? Text(
+                          candidate.fullName.isNotEmpty ? candidate.fullName[0] : 'M',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : null,
                 ),
                 const SizedBox(width: 10),
 

@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/data/mock_seed_data.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
@@ -130,16 +131,29 @@ class SettingsScreen extends StatelessWidget {
                         CircleAvatar(
                           radius: 26,
                           backgroundColor: AppColors.primaryLight,
-                          child: Text(
-                            currentStudent.fullName.isNotEmpty
-                                ? currentStudent.fullName[0]
-                                : 'M',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
+                          backgroundImage: (currentStudent.avatarUrl != null &&
+                                  currentStudent.avatarUrl!.isNotEmpty)
+                              ? AppImageHelper.getImageProvider(
+                                  currentStudent.avatarUrl,
+                                )
+                              : null,
+                          child: (currentStudent.avatarUrl == null ||
+                                  currentStudent.avatarUrl!.isEmpty ||
+                                  AppImageHelper.getImageProvider(
+                                        currentStudent.avatarUrl,
+                                      ) ==
+                                      null)
+                              ? Text(
+                                  currentStudent.fullName.isNotEmpty
+                                      ? currentStudent.fullName[0]
+                                      : 'M',
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -246,16 +260,25 @@ class SettingsScreen extends StatelessWidget {
                       backgroundColor: isCurrent
                           ? AppColors.primary
                           : AppColors.surfaceVariant,
-                      child: Text(
-                        p.fullName.isNotEmpty ? p.fullName[0] : 'M',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: isCurrent
-                              ? Colors.white
-                              : AppColors.textPrimary,
-                        ),
-                      ),
+                      backgroundImage: (p.avatarUrl != null &&
+                              p.avatarUrl!.isNotEmpty)
+                          ? AppImageHelper.getImageProvider(p.avatarUrl)
+                          : null,
+                      child: (p.avatarUrl == null ||
+                              p.avatarUrl!.isEmpty ||
+                              AppImageHelper.getImageProvider(p.avatarUrl) ==
+                                  null)
+                          ? Text(
+                              p.fullName.isNotEmpty ? p.fullName[0] : 'M',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: isCurrent
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
+                              ),
+                            )
+                          : null,
                     ),
                     title: Text(
                       p.fullName,

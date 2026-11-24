@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import '../network/api_service.dart';
 
 /// Helper utilitas untuk menentukan ImageProvider baik dari URL internet maupun Path berkas lokal galeri
 class AppImageHelper {
@@ -12,18 +14,34 @@ class AppImageHelper {
     return lower.startsWith('http://') || lower.startsWith('https://');
   }
 
+  static String? resolveImageUrl(String? source) {
+    if (source == null || source.trim().isEmpty) return null;
+    final trimmed = source.trim();
+    if (trimmed.startsWith('blob:')) return null;
+    return ApiService.resolveUrl(trimmed);
+  }
+
   static ImageProvider? getImageProvider(String? source) {
     if (source == null || source.trim().isEmpty) return null;
     final trimmed = source.trim();
-    if (isNetworkSource(trimmed)) {
-      return NetworkImage(trimmed);
+    if (trimmed.startsWith('blob:')) return null;
+
+    final resolved = resolveImageUrl(trimmed);
+    if (resolved != null && isNetworkSource(resolved)) {
+      return NetworkImage(resolved);
     }
-    try {
-      final file = File(trimmed);
-      return FileImage(file);
-    } catch (_) {
-      return null;
+
+    if (!kIsWeb) {
+      try {
+        final file = File(trimmed);
+        if (file.existsSync()) {
+          return FileImage(file);
+        }
+      } catch (_) {
+        return null;
+      }
     }
+    return null;
   }
 }
 
@@ -80,22 +98,23 @@ class AppSmartImage extends StatelessWidget {
       ),
     );
 
-    if (source == null || source.isEmpty) {
+    final resolved = AppImageHelper.resolveImageUrl(source);
+    if (resolved == null || resolved.isEmpty) {
       return _clip(placeholder);
     }
 
     Widget imageWidget;
-    if (AppImageHelper.isNetworkSource(source)) {
+    if (AppImageHelper.isNetworkSource(resolved)) {
       imageWidget = Image.network(
-        source,
+        resolved,
         width: width,
         height: height,
         fit: fit,
         errorBuilder: (context, error, stackTrace) => placeholder,
       );
-    } else {
+    } else if (!kIsWeb) {
       try {
-        final file = File(source);
+        final file = File(resolved);
         imageWidget = Image.file(
           file,
           width: width,
@@ -106,6 +125,8 @@ class AppSmartImage extends StatelessWidget {
       } catch (_) {
         imageWidget = placeholder;
       }
+    } else {
+      imageWidget = placeholder;
     }
 
     return _clip(imageWidget);

@@ -20,6 +20,7 @@ class Project extends Model
         'nama_proyek',
         'deskripsi',
         'status',
+        'member_slots',
     ];
 
     protected $casts = [
@@ -93,6 +94,14 @@ class Project extends Model
 
     public function getCategoryNameAttribute(): ?string
     {
+        if (empty($this->kategori_id)) {
+            return null;
+        }
+
+        if ($this->relationLoaded('category')) {
+            return $this->getRelation('category')?->nama_kategori;
+        }
+
         return $this->category()->value('nama_kategori');
     }
 
@@ -122,13 +131,31 @@ class Project extends Model
 
     public function getMemberSlotsAttribute(): int
     {
-        $slots = (int) $this->memberCriteria->sum(fn (MemberCriteria $criteria) => $criteria->jumlah_anggota ?? 1);
-        return max(1, $slots);
+        if (array_key_exists('member_slots', $this->attributes) && $this->attributes['member_slots'] !== null) {
+            return (int) $this->attributes['member_slots'];
+        }
+
+        $slots = (int) $this->memberCriteria->sum(fn (MemberCriteria $criteria) => $criteria->jumlah_anggota ?? 0);
+        return $slots > 0 ? $slots : 0;
     }
 
     public function getFilledSlotsAttribute(): int
     {
-        return (int) ($this->team?->jumlah_anggota ?? 0);
+        if ($this->relationLoaded('joinRequests')) {
+            return (int) $this->joinRequests->filter(fn ($r) => in_array($r->status, ['diterima', 'accepted']) || in_array($r->getRawOriginal('status'), ['diterima', 'accepted']))->count();
+        }
+
+        return (int) $this->joinRequests()->whereIn('status', ['diterima', 'accepted'])->count();
+    }
+
+    public function getRemainingSlotsAttribute(): int
+    {
+        return max(0, $this->member_slots - $this->filled_slots);
+    }
+
+    public function getIsFullAttribute(): bool
+    {
+        return $this->remaining_slots <= 0;
     }
 
     public function getDeadlineAttribute(): ?string

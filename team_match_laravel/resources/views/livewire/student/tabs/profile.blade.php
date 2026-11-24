@@ -7,8 +7,31 @@
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px;">
             <!-- Avatar & Identity -->
             <div style="display: flex; align-items: center; gap: 18px;">
+                @php
+                    $rawAvatar = $currentStudent->avatar;
+                    $avatarSrc = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150';
+                    if (!empty($rawAvatar)) {
+                        $avatarSrc = str_starts_with($rawAvatar, 'http') ? $rawAvatar : asset($rawAvatar);
+                    }
+                    $availLower = strtolower($currentStudent->availability ?? 'tersedia');
+                    $availBadgeClass = match($availLower) {
+                        'terbatas' => 'badge-warning',
+                        'sibuk' => 'badge-danger',
+                        default => 'badge-success',
+                    };
+                    $availBadgeStyle = match($availLower) {
+                        'terbatas' => 'background-color: #FEF3C7; color: #D97706; border: 1px solid #FCD34D;',
+                        'sibuk' => 'background-color: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5;',
+                        default => 'background-color: #DCFCE7; color: #16A34A; border: 1px solid #86EFAC;',
+                    };
+                    $availText = match($availLower) {
+                        'terbatas' => 'Terbatas',
+                        'sibuk' => 'Sibuk',
+                        default => 'Tersedia',
+                    };
+                @endphp
                 <img
-                    src="{{ $currentStudent->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' }}"
+                    src="{{ $avatarSrc }}"
                     alt="{{ $currentStudent->name }}"
                     style="width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid #FFFFFF; box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3); flex-shrink: 0;"
                 />
@@ -18,9 +41,9 @@
                         <h2 style="font-size: 22px; font-weight: 900; color: var(--color-text-primary);">
                             {{ $currentStudent->name }}
                         </h2>
-                        <span class="badge badge-success">
+                        <span class="badge {{ $availBadgeClass }}" style="{{ $availBadgeStyle }}">
                             <i data-lucide="clock" style="width: 12px; height: 12px;"></i>
-                            <span>{{ $currentStudent->availability }}</span>
+                            <span>{{ $availText }}</span>
                         </span>
                         <span class="badge {{ $currentStudent->status_team === 'Ketua Tim' ? 'badge-primary' : ($currentStudent->status_team === 'Anggota Tim' ? 'badge-success' : 'badge-warning') }}">
                             {{ $currentStudent->status_team }}
@@ -33,8 +56,6 @@
 
                     <div style="display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 12px; color: var(--color-text-muted); flex-wrap: wrap;">
                         <span>IPK: <strong style="color: var(--color-primary); font-size: 13px;">{{ number_format($currentStudent->gpa, 2) }}</strong></span>
-                        <span>•</span>
-                        <span>Komitmen: <strong>{{ $currentStudent->hours_available ?? 15 }} jam/minggu</strong></span>
                         <span>•</span>
                         <span>Email: <strong>{{ $currentStudent->email ?? 'student@ac.id' }}</strong></span>
                     </div>
@@ -98,11 +119,13 @@
                         Keahlian Utama (Technical Skills)
                     </h3>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                        @foreach($currentStudent->skills ?? [] as $sk)
+                        @forelse($currentStudent->skills ?? [] as $sk)
                             <span class="badge badge-primary" style="font-size: 11.5px; padding: 5px 12px;">
                                 {{ $sk }}
                             </span>
-                        @endforeach
+                        @empty
+                            <span style="font-size: 12px; color: var(--color-text-muted);">Belum ada keahlian ditambahkan.</span>
+                        @endforelse
                     </div>
                 </div>
 
@@ -111,14 +134,40 @@
                         Minat Topik & Riset (Interests)
                     </h3>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                        @foreach($currentStudent->interests ?? [] as $int)
+                        @forelse($currentStudent->interests ?? [] as $int)
                             <span class="badge badge-sky" style="font-size: 11.5px; padding: 5px 12px;">
                                 {{ $int }}
                             </span>
-                        @endforeach
+                        @empty
+                            <span style="font-size: 12px; color: var(--color-text-muted);">Belum ada minat topik ditambahkan.</span>
+                        @endforelse
                     </div>
                 </div>
             </div>
+
+            <!-- External Links Card -->
+            @if(!empty($currentStudent->portfolio_links))
+                <div class="tm-card" style="padding: 20px; background-color: #FFFFFF;">
+                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 10px;">
+                        Tautan Eksternal & Jejaring Profesional
+                    </h3>
+                    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                        @foreach($currentStudent->portfolio_links as $link)
+                            <a
+                                href="{{ str_starts_with($link, 'http') ? $link : 'https://' . $link }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn btn-sm btn-outline"
+                                style="font-size: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px;"
+                            >
+                                <i data-lucide="globe" style="width: 13px; height: 13px;"></i>
+                                <span>{{ $link }}</span>
+                                <i data-lucide="external-link" style="width: 11px; height: 11px;"></i>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <!-- Bookmarked Projects Section -->
             <div class="tm-card" style="padding: 22px; background-color: #FFFFFF;">
@@ -135,13 +184,26 @@
                 @else
                     <div class="projects-grid">
                         @foreach($bookmarkedProjects as $proj)
-                            <div style="padding: 14px; border-radius: 12px; border: 1px solid var(--color-border); background-color: var(--color-surface-variant);">
-                                <span class="badge badge-sky" style="font-size: 10px; margin-bottom: 4px;">{{ $proj->category }}</span>
-                                <h4 style="font-size: 14px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 6px;">
-                                    {{ $proj->title }}
-                                </h4>
-                                <div style="font-size: 11.5px; color: var(--color-text-secondary); margin-bottom: 10px;">
-                                    Inisiator: {{ $proj->owner_name }}
+                            <div style="padding: 16px; border-radius: 12px; border: 1px solid var(--color-border); background-color: var(--color-surface-variant); display: flex; flex-direction: column; justify-content: space-between;">
+                                <div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                        <span class="badge badge-sky" style="font-size: 10px;">{{ $proj->category ?: 'PJBL' }}</span>
+                                        <button
+                                            type="button"
+                                            wire:click="toggleProjectBookmark('{{ $proj->id }}')"
+                                            class="btn-icon"
+                                            title="Hapus dari Tersimpan"
+                                            style="width: 28px; height: 28px; color: var(--color-primary);"
+                                        >
+                                            <i data-lucide="bookmark" style="width: 14px; height: 14px; fill: currentColor;"></i>
+                                        </button>
+                                    </div>
+                                    <h4 style="font-size: 14px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 6px;">
+                                        {{ $proj->title }}
+                                    </h4>
+                                    <div style="font-size: 11.5px; color: var(--color-text-secondary); margin-bottom: 12px;">
+                                        Inisiator: {{ $proj->owner_name }}
+                                    </div>
                                 </div>
                                 <button
                                     type="button"
@@ -171,9 +233,12 @@
                     <h3 style="font-size: 16px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 4px;">
                         Belum Ada Portofolio Tersimpan
                     </h3>
-                    <p style="font-size: 13px; color: var(--color-text-secondary);">
-                        Unggah bukti sertifikat atau tautan repositori proyek untuk memperkuat rekomendasi SPK SAW.
+                    <p style="font-size: 13px; color: var(--color-text-secondary); margin-bottom: 14px;">
+                        Unggah bukti sertifikat atau tautan repositori proyek melalui menu Edit Profil untuk memperkuat profil dan rekomendasi SPK SAW.
                     </p>
+                    <button type="button" wire:click="openEditProfileModal" class="btn btn-sm btn-primary">
+                        + Unggah Portofolio Sekarang
+                    </button>
                 </div>
             @else
                 <div class="projects-grid">
@@ -193,9 +258,32 @@
                                 @endif
 
                                 <div style="padding: 16px;">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                                        <span class="badge badge-primary" style="font-size: 10px;">Sertifikat Prestasi</span>
-                                        <span style="font-size: 11px; color: var(--color-text-muted);">{{ $item['date'] ?? '' }}</span>
+                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                                        @php
+                                            $vStatus = strtolower($item['verification_status'] ?? $item['status'] ?? 'menunggu');
+                                        @endphp
+                                        @if($vStatus === 'terverifikasi' || $vStatus === 'verified')
+                                            <span class="badge" style="font-size: 10.5px; font-weight: 700; background-color: #ECFDF5; color: #059669; border: 1px solid #A7F3D0;">
+                                                ✓ Terverifikasi
+                                            </span>
+                                        @elseif($vStatus === 'revisi' || $vStatus === 'revision')
+                                            <span class="badge" style="font-size: 10.5px; font-weight: 700; background-color: #FFF1F2; color: #E11D48; border: 1px solid #FECDD3;">
+                                                ⚠️ Perlu Revisi
+                                            </span>
+                                        @else
+                                            <span class="badge" style="font-size: 10.5px; font-weight: 700; background-color: #FFFBEB; color: #D97706; border: 1px solid #FDE68A;">
+                                                ⏳ Menunggu Verifikasi
+                                            </span>
+                                        @endif
+                                        <button
+                                            type="button"
+                                            wire:click="deletePortfolioItem('{{ $item['id'] }}')"
+                                            class="btn-icon"
+                                            title="Hapus Portofolio"
+                                            style="width: 24px; height: 24px; color: var(--color-danger, #EF4444);"
+                                        >
+                                            <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+                                        </button>
                                     </div>
                                     <h4 style="font-size: 15px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 8px; line-height: 1.35;">
                                         {{ $item['title'] }}
@@ -203,20 +291,32 @@
                                     <p style="font-size: 12.5px; color: var(--color-text-secondary); line-height: 1.45;">
                                         {{ $item['description'] ?? '' }}
                                     </p>
+
+                                    @if(($vStatus === 'revisi' || $vStatus === 'revision') && !empty($item['reviewer_notes']))
+                                        <div style="margin-top: 10px; padding: 10px 12px; border-radius: 8px; background-color: #FFF1F2; border: 1px solid #FECDD3;">
+                                            <div style="display: flex; align-items: center; gap: 6px; color: #E11D48; font-weight: 700; font-size: 11.5px; margin-bottom: 2px;">
+                                                <i data-lucide="alert-circle" style="width: 14px; height: 14px;"></i>
+                                                <span>Catatan Revisi Admin:</span>
+                                            </div>
+                                            <p style="font-size: 12px; color: #9F1239; margin: 0; line-height: 1.4;">
+                                                {{ $item['reviewer_notes'] }}
+                                            </p>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
 
                             <div style="padding: 12px 16px; border-top: 1px solid var(--color-border-subtle); display: flex; align-items: center; justify-content: space-between;">
                                 @if(!empty($item['link']))
                                     <a
-                                        href="{{ $item['link'] }}"
+                                        href="{{ str_starts_with($item['link'], 'http') ? $item['link'] : 'https://' . $item['link'] }}"
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         class="btn btn-sm btn-outline"
                                         style="font-size: 11.5px; display: flex; align-items: center; gap: 6px;"
                                     >
                                         <i data-lucide="external-link" style="width: 13px; height: 13px;"></i>
-                                        <span>Buka Tautan Portofolio</span>
+                                        <span>Buka Portofolio</span>
                                     </a>
                                 @endif
                                 <button
@@ -225,7 +325,7 @@
                                     class="btn btn-sm btn-primary"
                                     style="font-size: 11.5px;"
                                 >
-                                    Lihat Sertifikat
+                                    Lihat Detail
                                 </button>
                             </div>
                         </div>

@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/domain/models/student_profile.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../domain/models/conversation.dart';
+import '../../domain/models/message.dart';
 import '../providers/chat_provider.dart';
 
 class InboxScreen extends StatefulWidget {
@@ -18,45 +21,60 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   String? _lastLoadedStudentId;
-  String _selectedFilter = 'all'; // 'all', 'group', 'unread'
+  String _selectedFilter = 'all'; // 'all', 'pinned', 'unread'
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadConversationsIfNeeded();
+      _loadConversationsIfNeeded(force: true);
+    });
+
+    // Polling sinkronisasi dua arah setiap 3 detik untuk Inbox agar pesan baru dari Laravel otomatis muncul
+    _pollingTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) {
+        _loadConversationsIfNeeded(force: true);
+      }
     });
   }
 
   @override
   void dispose() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
     _searchController.dispose();
     super.dispose();
   }
 
-  void _loadConversationsIfNeeded() {
+  void _loadConversationsIfNeeded({bool force = false}) {
+    if (!mounted) return;
     final authProv = context.read<AuthProvider>();
-    final studentId = authProv.currentProfile?.id;
-    if (studentId != null && _lastLoadedStudentId != studentId) {
+    final studentId = authProv.currentProfile?.id ?? authProv.currentUser?.id;
+    if (studentId != null && (force || _lastLoadedStudentId != studentId)) {
       _lastLoadedStudentId = studentId;
       context.read<ChatProvider>().loadConversations(studentId);
     }
   }
 
   String _formatTime(DateTime dateTime) {
+    final localTime = dateTime.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(dateTime);
+    final diff = now.difference(localTime);
 
-    if (diff.inDays == 0) {
-      final hour = dateTime.hour.toString().padLeft(2, '0');
-      final minute = dateTime.minute.toString().padLeft(2, '0');
+    if (diff.inDays == 0 && localTime.day == now.day) {
+      final hour = localTime.hour.toString().padLeft(2, '0');
+      final minute = localTime.minute.toString().padLeft(2, '0');
       return '$hour:$minute';
-    } else if (diff.inDays == 1) {
+    } else if (diff.inDays <= 1 &&
+        localTime.day == now.subtract(const Duration(days: 1)).day) {
       return 'Kemarin';
     } else {
-      return '${dateTime.day}/${dateTime.month}';
+      final day = localTime.day.toString().padLeft(2, '0');
+      final month = localTime.month.toString().padLeft(2, '0');
+      return '$day/$month';
     }
   }
 
@@ -65,13 +83,25 @@ class _InboxScreenState extends State<InboxScreen> {
     String currentUserId,
     List<StudentProfile> allProfiles,
   ) {
+    final cleanCurrent = currentUserId.replaceAll(RegExp(r'[^0-9]'), '');
     final partnerId = conv.participantIds.firstWhere(
-      (id) => id != currentUserId,
+      (id) =>
+          id != currentUserId &&
+          id.replaceAll(RegExp(r'[^0-9]'), '') != cleanCurrent,
       orElse: () => '',
     );
     try {
-      return allProfiles.firstWhere((p) => p.id == partnerId);
+      final cleanPartner = partnerId.replaceAll(RegExp(r'[^0-9]'), '');
+      return allProfiles.firstWhere(
+        (p) =>
+            p.id == partnerId ||
+            (cleanPartner.isNotEmpty &&
+                p.id.replaceAll(RegExp(r'[^0-9]'), '') == cleanPartner),
+      );
     } catch (_) {
+      if (conv.partner != null) {
+        return StudentProfile.fromApiJson(conv.partner!);
+      }
       return null;
     }
   }
@@ -87,7 +117,7 @@ class _InboxScreenState extends State<InboxScreen> {
 
     if (!mounted) return;
     final authProv = context.read<AuthProvider>();
-    final studentId = authProv.currentProfile?.id;
+    final studentId = authProv.currentProfile?.id ?? authProv.currentUser?.id;
     if (studentId != null) {
       chatProv.loadConversations(studentId);
     }
@@ -307,11 +337,12 @@ class _InboxScreenState extends State<InboxScreen> {
     final authProv = context.watch<AuthProvider>();
     final chatProv = context.watch<ChatProvider>();
     final profileProv = context.watch<ProfileProvider>();
-    final currentStudent = authProv.currentProfile;
+    final currentStudentId =
+        authProv.currentProfile?.id ?? authProv.currentUser?.id;
 
-    if (currentStudent != null && _lastLoadedStudentId != currentStudent.id) {
+    if (currentStudentId != null && _lastLoadedStudentId != currentStudentId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _loadConversationsIfNeeded();
+        _loadConversationsIfNeeded(force: true);
       });
     }
 
@@ -321,7 +352,7 @@ class _InboxScreenState extends State<InboxScreen> {
     // Filter conversations
     final filteredConversations = allConversations.where((conv) {
       // 1. Filter Category
-      if (_selectedFilter == 'group' && !conv.isGroup) {
+      if (_selectedFilter == 'pinned' && (!conv.isPinned || conv.isGroup)) {
         return false;
       }
       if (_selectedFilter == 'unread' && conv.unreadCount <= 0) {
@@ -331,7 +362,7 @@ class _InboxScreenState extends State<InboxScreen> {
       // 2. Filter Search Query
       if (_searchQuery.trim().isNotEmpty) {
         final query = _searchQuery.trim().toLowerCase();
-        final currentUserId = currentStudent?.id ?? '';
+        final currentUserId = currentStudentId ?? '';
         final partner = _findPartnerProfile(
           conv,
           currentUserId,
@@ -362,8 +393,8 @@ class _InboxScreenState extends State<InboxScreen> {
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Segarkan',
             onPressed: () {
-              if (currentStudent != null) {
-                chatProv.loadConversations(currentStudent.id);
+              if (currentStudentId != null) {
+                chatProv.loadConversations(currentStudentId);
               }
             },
           ),
@@ -411,7 +442,7 @@ class _InboxScreenState extends State<InboxScreen> {
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
-                hintText: 'Cari rekan atau grup tim...',
+                hintText: 'Cari rekan mahasiswa...',
                 hintStyle: const TextStyle(
                   fontSize: 13,
                   color: AppColors.textMuted,
@@ -464,7 +495,7 @@ class _InboxScreenState extends State<InboxScreen> {
                 children: [
                   _buildFilterChip('all', 'Semua'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('group', 'Grup'),
+                  _buildFilterChip('pinned', 'Disematkan'),
                   const SizedBox(width: 8),
                   _buildFilterChip(
                     'unread',
@@ -490,8 +521,8 @@ class _InboxScreenState extends State<InboxScreen> {
                   return ErrorView(
                     message: chatProv.errorMessage!,
                     onRetry: () {
-                      if (currentStudent != null) {
-                        chatProv.loadConversations(currentStudent.id);
+                      if (currentStudentId != null) {
+                        chatProv.loadConversations(currentStudentId);
                       }
                     },
                   );
@@ -508,18 +539,18 @@ class _InboxScreenState extends State<InboxScreen> {
 
                 if (filteredConversations.isEmpty) {
                   return EmptyView(
-                    icon: _selectedFilter == 'group'
-                        ? Icons.groups_rounded
+                    icon: _selectedFilter == 'pinned'
+                        ? Icons.push_pin_outlined
                         : (_selectedFilter == 'unread'
                               ? Icons.mark_email_read_outlined
                               : Icons.search_off_rounded),
-                    title: _selectedFilter == 'group'
-                        ? 'Belum Ada Percakapan Grup'
+                    title: _selectedFilter == 'pinned'
+                        ? 'Belum Ada Obrolan Disematkan'
                         : (_selectedFilter == 'unread'
                               ? 'Semua Pesan Sudah Dibaca'
                               : 'Tidak Ada Percakapan Ditemukan'),
-                    message: _selectedFilter == 'group'
-                        ? 'Grup tim obrolan PJBL akan otomatis dibuat saat Anda memiliki tim proyek.'
+                    message: _selectedFilter == 'pinned'
+                        ? 'Sematkan obrolan penting agar selalu berada di posisi paling atas.'
                         : (_selectedFilter == 'unread'
                               ? 'Tidak ada pesan yang menunggu untuk Anda balas saat ini.'
                               : 'Coba kata kunci pencarian lain atau pilih filter "Semua".'),
@@ -535,7 +566,7 @@ class _InboxScreenState extends State<InboxScreen> {
                   separatorBuilder: (_, _) => const SizedBox(height: 6),
                   itemBuilder: (context, index) {
                     final conv = filteredConversations[index];
-                    final currentUserId = currentStudent?.id ?? '';
+                    final currentUserId = currentStudentId ?? '';
                     final partner = _findPartnerProfile(
                       conv,
                       currentUserId,
@@ -543,7 +574,8 @@ class _InboxScreenState extends State<InboxScreen> {
                     );
                     final displayName = conv.isGroup
                         ? (conv.groupName ?? 'Grup Tim PJBL')
-                        : (partner?.fullName ?? 'Mahasiswa PJBL Demo');
+                        : (partner?.fullName ??
+                              (conv.groupName ?? 'Mahasiswa PJBL Demo'));
                     final lastMsg = conv.lastMessage;
                     final isSentByMe = lastMsg?.senderId == currentUserId;
 
@@ -584,21 +616,36 @@ class _InboxScreenState extends State<InboxScreen> {
                               backgroundColor: conv.isGroup
                                   ? const Color(0xFFDBEAFE)
                                   : AppColors.primaryPale,
-                              child: conv.isGroup
-                                  ? const Icon(
-                                      Icons.groups_rounded,
-                                      size: 22,
-                                      color: AppColors.primary,
+                              backgroundImage: (!conv.isGroup &&
+                                      partner?.avatarUrl != null &&
+                                      partner!.avatarUrl!.isNotEmpty)
+                                  ? AppImageHelper.getImageProvider(
+                                      partner.avatarUrl,
                                     )
-                                  : Text(
-                                      displayName.isNotEmpty
-                                          ? displayName[0]
-                                          : 'M',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
+                                  : null,
+                              child: (!conv.isGroup &&
+                                      partner?.avatarUrl != null &&
+                                      partner!.avatarUrl!.isNotEmpty &&
+                                      AppImageHelper.getImageProvider(
+                                            partner.avatarUrl,
+                                          ) !=
+                                          null)
+                                  ? null
+                                  : (conv.isGroup
+                                      ? const Icon(
+                                          Icons.groups_rounded,
+                                          size: 22,
+                                          color: AppColors.primary,
+                                        )
+                                      : Text(
+                                          displayName.isNotEmpty
+                                              ? displayName[0]
+                                              : 'M',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.primary,
+                                          ),
+                                        )),
                             ),
                             if (!conv.isGroup)
                               Positioned(
@@ -668,10 +715,12 @@ class _InboxScreenState extends State<InboxScreen> {
                           child: Row(
                             children: [
                               if (isSentByMe)
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 4.0),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 4.0),
                                   child: Icon(
-                                    Icons.done_all_rounded,
+                                    lastMsg?.localStatus == MessageStatus.read
+                                        ? Icons.done_all_rounded
+                                        : Icons.done_rounded,
                                     size: 14,
                                     color: AppColors.primary,
                                   ),

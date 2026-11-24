@@ -206,7 +206,13 @@
             <div class="modal-content" style="max-width: 520px; padding: 26px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
                     <div style="display: flex; align-items: center; gap: 14px;">
-                        <img src="{{ $stu->avatar }}" alt="{{ $stu->name }}" style="width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-primary);" />
+                        @if($stu->avatar)
+                            <img src="{{ $stu->avatar }}" alt="{{ $stu->name }}" style="width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-primary);" />
+                        @else
+                            <div style="width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; border: 2px solid var(--color-primary);">
+                                {{ collect(explode(' ', $stu->name))->map(fn($w) => $w[0] ?? '')->take(2)->join('') }}
+                            </div>
+                        @endif
                         <div>
                             <h3 style="font-size: 17px; font-weight: 900; color: var(--color-text-primary);">
                                 {{ $stu->name }}
@@ -236,23 +242,79 @@
                     </div>
                 </div>
 
+                @if($stu->bio)
+                    <div style="margin-bottom: 16px;">
+                        <h5 style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 4px;">Bio / Deskripsi:</h5>
+                        <p style="font-size: 12px; color: var(--color-text-secondary); line-height: 1.5; background: var(--color-bg-secondary, #f8fafc); padding: 10px 12px; border-radius: 8px;">
+                            {{ $stu->bio }}
+                        </p>
+                    </div>
+                @endif
+
                 <div style="margin-bottom: 16px;">
                     <h5 style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 6px;">Keahlian:</h5>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                        @foreach($stu->skills ?? [] as $sk)
+                        @forelse($stu->skills ?? [] as $sk)
                             <span class="badge badge-primary" style="font-size: 11px;">{{ $sk }}</span>
-                        @endforeach
+                        @empty
+                            <span style="font-size: 11.5px; color: var(--color-text-muted); font-style: italic;">Belum ada data keahlian</span>
+                        @endforelse
                     </div>
                 </div>
 
-                <div style="margin-bottom: 20px;">
+                <div style="margin-bottom: 16px;">
                     <h5 style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 6px;">Minat Studi / Topik:</h5>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                        @foreach($stu->interests ?? [] as $int)
+                        @forelse($stu->interests ?? [] as $int)
                             <span class="badge badge-sky" style="font-size: 11px;">{{ $int }}</span>
-                        @endforeach
+                        @empty
+                            <span style="font-size: 11.5px; color: var(--color-text-muted); font-style: italic;">Belum ada data minat</span>
+                        @endforelse
                     </div>
                 </div>
+
+                @if(!empty($stu->portfolio_items))
+                    <div style="margin-bottom: 16px;">
+                        <h5 style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 6px;">Portofolio & Sertifikat:</h5>
+                        <div style="display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto;">
+                            @foreach($stu->portfolio_items as $porto)
+                                @php
+                                    $portoUrl = $porto['file_url'] ?? $porto['link'] ?? '';
+                                    $portoTitle = $porto['title'] ?? 'Dokumen Portofolio';
+                                    $isPdf = str_contains(strtolower($portoUrl), '.pdf') || str_contains(strtolower($porto['file_name'] ?? ''), '.pdf');
+                                @endphp
+                                <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: var(--color-bg-secondary, #f8fafc); border-radius: 6px; border: 1px solid var(--color-border, #e2e8f0);">
+                                    <div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+                                        <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 700; background: {{ $isPdf ? '#fee2e2' : '#e0e7ff' }}; color: {{ $isPdf ? '#b91c1c' : '#4338ca' }};">
+                                            {{ $isPdf ? 'PDF' : 'LINK' }}
+                                        </span>
+                                        <span style="font-size: 12px; font-weight: 600; color: var(--color-text-primary); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+                                            {{ $portoTitle }}
+                                        </span>
+                                    </div>
+                                    @if($portoUrl)
+                                        <a href="{{ $portoUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline" style="font-size: 11px; padding: 2px 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                                            Lihat <i data-lucide="external-link" style="width: 12px; height: 12px;"></i>
+                                        </a>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @if(!empty($stu->portfolio_links))
+                    <div style="margin-bottom: 20px;">
+                        <h5 style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 6px;">Tautan Eksternal / Portofolio:</h5>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                            @foreach($stu->portfolio_links as $tLink)
+                                <a href="{{ $tLink }}" target="_blank" rel="noopener noreferrer" style="font-size: 11px; color: var(--color-primary); text-decoration: underline; word-break: break-all;">
+                                    {{ $tLink }}
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 <div style="display: flex; justify-content: flex-end;">
                     <button wire:click="closeAllModals" class="btn btn-sm btn-outline">

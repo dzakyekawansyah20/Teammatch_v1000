@@ -9,7 +9,17 @@ class Profile extends Model
 {
     protected $table = 'profil';
     public $timestamps = false;
-    protected $fillable = ['user_id', 'bio', 'keahlian', 'portofolio', 'pengalaman'];
+    protected $fillable = [
+        'user_id',
+        'bio',
+        'keahlian',
+        'portofolio',
+        'pengalaman',
+        'ketersediaan',
+        'ipk',
+        'minat',
+        'tautan',
+    ];
 
     public function user(): BelongsTo
     {

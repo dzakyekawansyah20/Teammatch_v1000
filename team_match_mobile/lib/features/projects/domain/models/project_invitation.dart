@@ -64,12 +64,12 @@ class ProjectInvitation {
 
   factory ProjectInvitation.fromJson(Map<String, dynamic> json) {
     return ProjectInvitation(
-      id: json['id'] as String,
-      projectId: json['project_id'] as String,
+      id: json['id'].toString(),
+      projectId: json['project_id'].toString(),
       projectTitle: json['project_title'] as String? ?? 'Proyek Tanpa Judul',
-      inviterStudentId: json['inviter_student_id'] as String,
+      inviterStudentId: json['inviter_student_id']?.toString() ?? '',
       inviterName: json['inviter_name'] as String? ?? 'Ketua Proyek',
-      invitedStudentId: json['invited_student_id'] as String,
+      invitedStudentId: json['invited_student_id'].toString(),
       invitedStudentName:
           json['invited_student_name'] as String? ?? 'Mahasiswa',
       roleOffered: json['role_offered'] as String? ?? 'Anggota Tim',
@@ -78,7 +78,9 @@ class ProjectInvitation {
         json['status'] as String? ?? 'pending',
       ),
       declineReason: json['decline_reason'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'].toString())
+          : DateTime.now(),
     );
   }
 

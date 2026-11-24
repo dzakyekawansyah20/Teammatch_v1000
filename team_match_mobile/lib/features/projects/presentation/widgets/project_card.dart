@@ -266,7 +266,7 @@ class ProjectCard extends StatelessWidget {
                           const SizedBox(width: 8),
 
                           // Status Badge
-                          _buildStatusBadge(project.status),
+                          _buildStatusBadge(project),
 
                           // Match Score Badge (Rekomendasi SPK SAW)
                           if (matchPercentage != null) ...[
@@ -411,11 +411,13 @@ class ProjectCard extends StatelessWidget {
                                           ),
                                         ),
                                         Text(
-                                          '${project.remainingSlots} dari ${project.memberSlots} tersisa',
+                                          project.remainingSlots > 0
+                                              ? '${project.remainingSlots} dari ${project.memberSlots} tersisa'
+                                              : 'Kuota Penuh',
                                           style: TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w700,
-                                            color: isOpen
+                                            color: isOpen && !project.isFull
                                                 ? const Color(0xFF1E293B)
                                                 : AppColors.textMuted,
                                           ),
@@ -643,11 +645,74 @@ class ProjectCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusBadge(ProjectStatus status) {
+  Widget _buildStatusBadge(Project project) {
+    if (project.status == ProjectStatus.open) {
+      if (project.isFull) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF3C7),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFD97706),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+              const Text(
+                'Penuh',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF92400E),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.secondaryLight,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: AppColors.secondary,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            const Text(
+              'Belum Penuh',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF166534),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     Color bg;
     Color fg;
     Color dotColor;
-    switch (status) {
+    switch (project.status) {
       case ProjectStatus.open:
         bg = AppColors.secondaryLight;
         fg = const Color(0xFF166534);
@@ -681,7 +746,7 @@ class ProjectCard extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           Text(
-            status.label,
+            project.status.label,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,

@@ -10,6 +10,7 @@ class Conversation {
   final String? groupAvatar;
   final bool isPinned;
   final int unreadCount;
+  final Map<String, dynamic>? partner;
 
   Conversation({
     required this.id,
@@ -21,6 +22,7 @@ class Conversation {
     this.groupAvatar,
     this.isPinned = false,
     this.unreadCount = 0,
+    this.partner,
   }) : assert(
          isGroup || participantIds.length == 2,
          'Percakapan privat TeamMatch harus tepat 2 peserta (chat privat 1-on-1)',
@@ -44,22 +46,46 @@ class Conversation {
       'group_avatar': groupAvatar,
       'is_pinned': isPinned,
       'unread_count': unreadCount,
+      if (partner != null) 'partner': partner,
     };
   }
 
   factory Conversation.fromJson(Map<String, dynamic> json) {
+    final rawParticipants = json['participant_ids'] as List? ?? [];
+    final participants = rawParticipants.map((e) => e.toString()).toList();
+
+    DateTime parsedUpdatedAt;
+    final rawUpdated = json['updated_at'];
+    if (rawUpdated != null) {
+      parsedUpdatedAt =
+          (DateTime.tryParse(rawUpdated.toString()) ?? DateTime.now()).toLocal();
+    } else {
+      parsedUpdatedAt = DateTime.now();
+    }
+
+    Message? msg;
+    if (json['last_message'] != null && json['last_message'] is Map) {
+      msg = Message.fromJson(
+        Map<String, dynamic>.from(json['last_message'] as Map),
+      );
+    }
+
+    Map<String, dynamic>? partnerMap;
+    if (json['partner'] != null && json['partner'] is Map) {
+      partnerMap = Map<String, dynamic>.from(json['partner'] as Map);
+    }
+
     return Conversation(
-      id: json['id'] as String,
-      participantIds: List<String>.from(json['participant_ids'] as List),
-      lastMessage: json['last_message'] != null
-          ? Message.fromJson(json['last_message'] as Map<String, dynamic>)
-          : null,
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      id: json['id'].toString(),
+      participantIds: participants,
+      lastMessage: msg,
+      updatedAt: parsedUpdatedAt,
       isGroup: json['is_group'] as bool? ?? false,
       groupName: json['group_name'] as String?,
       groupAvatar: json['group_avatar'] as String?,
       isPinned: json['is_pinned'] as bool? ?? false,
-      unreadCount: json['unread_count'] as int? ?? 0,
+      unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
+      partner: partnerMap,
     );
   }
 
@@ -73,6 +99,7 @@ class Conversation {
     String? groupAvatar,
     bool? isPinned,
     int? unreadCount,
+    Map<String, dynamic>? partner,
   }) {
     return Conversation(
       id: id ?? this.id,
@@ -84,6 +111,7 @@ class Conversation {
       groupAvatar: groupAvatar ?? this.groupAvatar,
       isPinned: isPinned ?? this.isPinned,
       unreadCount: unreadCount ?? this.unreadCount,
+      partner: partner ?? this.partner,
     );
   }
 }

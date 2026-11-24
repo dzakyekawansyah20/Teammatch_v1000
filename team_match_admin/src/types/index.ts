@@ -38,7 +38,9 @@ export interface StudentProfile {
   projectCount: number;
   statusTeam: 'Ketua Tim' | 'Anggota Tim' | 'Belum Ada Tim';
   activeProjectId: string | null;
+  activeProjectName?: string | null;
   avatar: string;
+  bio?: string;
   email: string;
   portfolioItems?: PortfolioItem[];
   portfolioVerificationStatus?: 'unsubmitted' | 'pending' | 'verified' | 'revision';

@@ -14,10 +14,12 @@ class Message extends Model
         'penerima_id',
         'pesan',
         'waktu',
+        'dibaca',
     ];
 
     protected $casts = [
         'waktu' => 'datetime',
+        'dibaca' => 'boolean',
     ];
 
     public function sender(): BelongsTo
@@ -47,11 +49,13 @@ class Message extends Model
 
     public function getSentAtAttribute(): mixed
     {
-        return $this->waktu;
+        return $this->waktu
+            ? \Carbon\Carbon::parse($this->waktu, 'Asia/Jakarta')->toIso8601String()
+            : now()->setTimezone('Asia/Jakarta')->toIso8601String();
     }
 
     public function getIsReadAttribute(): bool
     {
-        return false;
+        return (bool) $this->dibaca;
     }
 }

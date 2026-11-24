@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
+import '../../../../core/network/api_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/app_text_field.dart';
@@ -158,7 +160,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       imageQuality: 85,
                     );
                     if (picked != null) {
-                      setState(() => _avatarUrl = picked.path);
+                      if (kIsWeb) {
+                        final bytes = await picked.readAsBytes();
+                        final uploadRes = await ApiService.uploadFile(
+                          '/mahasiswa/${widget.profile.id}/avatar',
+                          fileBytes: bytes,
+                          fileName: picked.name,
+                          fieldName: 'avatar',
+                        );
+                        if (uploadRes['success'] == true && uploadRes['avatar_url'] != null) {
+                          setState(() => _avatarUrl = uploadRes['avatar_url'].toString());
+                        } else if (uploadRes['data'] != null && uploadRes['data']['avatar_url'] != null) {
+                          setState(() => _avatarUrl = uploadRes['data']['avatar_url'].toString());
+                        } else {
+                          setState(() => _avatarUrl = picked.path);
+                        }
+                      } else {
+                        setState(() => _avatarUrl = picked.path);
+                      }
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     }
                   } catch (e) {
@@ -312,7 +331,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void _openAddPortfolioDialog() {
     SubmitPortfolioBottomSheet.show(
       context,
-      title: 'Tambah Sertifikat / Portofolio',
+      title: 'Tambah Sertifikat (PDF)',
       onSubmit: (newItem) {
         setState(() {
           _portfolioItems.add(newItem);
@@ -325,7 +344,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Portofolio berhasil diajukan dan sedang menunggu verifikasi Dosen.',
+              'Sertifikat PDF berhasil ditambahkan ke daftar profil.',
             ),
             backgroundColor: AppColors.primary,
           ),
@@ -640,7 +659,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Unggah foto bukti sertifikat, karya, atau piagam lomba lengkap dengan keterangan deskripsinya.',
+                  'Unggah dokumen sertifikat resmi berformat PDF lengkap dengan keterangan deskripsinya.',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -746,7 +765,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                 // Submit Button
                 AppButton(
-                  label: 'Simpan Perubahan',
+                  label: 'Simpan Perubahan Profil',
                   isLoading: _isSaving,
                   onPressed: _saveProfile,
                 ),

@@ -299,10 +299,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Modal dialog appears
-        expect(find.text('Tambah Sertifikat / Portofolio'), findsOneWidget);
-        expect(find.text('Pilih Foto Sertifikat / Bukti:'), findsOneWidget);
+        expect(find.text('Tambah Sertifikat (PDF)'), findsOneWidget);
+        expect(find.text('Pilih Dokumen Sertifikat (PDF):'), findsOneWidget);
 
-        // Fill in title and description
+        // Fill in title, description, and pdf link
         await tester.enterText(
           find.widgetWithText(
             TextField,
@@ -317,10 +317,17 @@ void main() {
           ),
           'Juara umum kategori aplikasi cerdas masa depan.',
         );
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'https://credentials.example.com atau link figma / github',
+          ),
+          'https://kampus.ac.id/dokumen/sertifikat-lomba.pdf',
+        );
         await tester.pumpAndSettle();
 
-        // Submit certificate
-        final submitBtn = find.text('Kirim untuk Verifikasi Dosen');
+        // Submit certificate with "Simpan Perubahan Profil" button
+        final submitBtn = find.text('Simpan Perubahan Profil');
         await tester.ensureVisible(submitBtn);
         await tester.pumpAndSettle();
         await tester.tap(submitBtn);

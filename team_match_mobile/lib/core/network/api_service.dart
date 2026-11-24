@@ -1,14 +1,41 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
   static const String baseUrl = 'http://127.0.0.1:8000/api';
+  static final http.Client _client = http.Client();
+
+  /// Mengembalikan asal (origin/host) dasar dari server Laravel
+  static String get serverOrigin {
+    final uri = Uri.parse(baseUrl);
+    return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+  }
+
+  /// Menormalisasi dan mengubah path lokal atau URL relatif menjadi URL lengkap yang valid
+  static String? resolveUrl(String? pathOrUrl) {
+    if (pathOrUrl == null || pathOrUrl.trim().isEmpty) return null;
+    final trimmed = pathOrUrl.trim();
+    if (trimmed.startsWith('blob:')) return null;
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final parsed = Uri.tryParse(trimmed);
+      final baseUri = Uri.parse(baseUrl);
+      if (parsed != null && (parsed.host == 'localhost' || parsed.host == '127.0.0.1') && baseUri.host != '127.0.0.1' && baseUri.host != 'localhost') {
+        return parsed.replace(host: baseUri.host, port: baseUri.hasPort ? baseUri.port : parsed.port).toString();
+      }
+      return trimmed;
+    }
+
+    final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return '$serverOrigin$cleanPath';
+  }
 
   // Mengambil data dari Laravel API
   static Future<Map<String, dynamic>> get(String endpoint) async {
     final uri = Uri.parse('$baseUrl$endpoint');
 
-    final response = await http.get(
+    final response = await _client.get(
       uri,
       headers: {'Accept': 'application/json'},
     );
@@ -33,7 +60,7 @@ class ApiService {
   ) async {
     final uri = Uri.parse('$baseUrl$endpoint');
 
-    final response = await http.post(
+    final response = await _client.post(
       uri,
       headers: {
         'Accept': 'application/json',
@@ -42,13 +69,86 @@ class ApiService {
       body: jsonEncode(body),
     );
 
-    final decoded = jsonDecode(response.body);
-
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(response.body);
+
       if (decoded is Map<String, dynamic>) {
         return decoded;
       }
 
+      throw Exception('Format respons API tidak sesuai');
+    }
+
+    throw Exception('HTTP ${response.statusCode}: ${response.body}');
+  }
+
+  // Menghapus data dari Laravel API
+  static Future<Map<String, dynamic>> delete(
+    String endpoint, {
+    Map<String, dynamic>? body,
+  }) async {
+    final uri = Uri.parse('$baseUrl$endpoint');
+
+    final response = await _client.delete(
+      uri,
+      headers: {
+        'Accept': 'application/json',
+        if (body != null) 'Content-Type': 'application/json',
+      },
+      body: body != null ? jsonEncode(body) : null,
+    );
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+
+      throw Exception('Format respons API tidak sesuai');
+    }
+
+    throw Exception('HTTP ${response.statusCode}: ${response.body}');
+  }
+
+  // Mengunggah berkas multipart (Foto/Portofolio) ke Laravel API
+  static Future<Map<String, dynamic>> uploadFile(
+    String endpoint, {
+    String? filePath,
+    Uint8List? fileBytes,
+    String? fileName,
+    required String fieldName,
+    Map<String, String>? fields,
+  }) async {
+    final uri = Uri.parse('$baseUrl$endpoint');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll({'Accept': 'application/json'});
+
+    if (fields != null) {
+      request.fields.addAll(fields);
+    }
+
+    if (fileBytes != null && fileBytes.isNotEmpty) {
+      final effectiveName = fileName ?? 'upload_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      request.files.add(http.MultipartFile.fromBytes(
+        fieldName,
+        fileBytes,
+        filename: effectiveName,
+      ));
+    } else if (filePath != null && filePath.isNotEmpty && !kIsWeb) {
+      request.files.add(await http.MultipartFile.fromPath(fieldName, filePath));
+    } else {
+      return {'success': false, 'message': 'Berkas tidak valid untuk diunggah'};
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
       throw Exception('Format respons API tidak sesuai');
     }
 

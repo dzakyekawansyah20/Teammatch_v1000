@@ -147,6 +147,13 @@
                             <span>Kirim Pengajuan Lamaran</span>
                         </button>
                     </div>
+                @elseif(!$isOwner && !$isMember && $remainingSlots <= 0)
+                    <div style="background-color: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 14px 18px; margin-bottom: 20px; text-align: center;">
+                        <p style="font-size: 13px; font-weight: 600; color: var(--color-text-secondary); margin: 0;">
+                            <i data-lucide="info" style="width: 15px; height: 15px; vertical-align: middle; margin-right: 4px;"></i>
+                            Kuota tim untuk proyek ini sudah penuh ({{ $selectedProj->filled_slots }}/{{ $selectedProj->member_slots }}). Pengajuan lamaran baru ditutup.
+                        </p>
+                    </div>
                 @endif
 
                 <!-- Bottom Actions -->
@@ -217,18 +224,20 @@
                     <div>
                         <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Kategori Bidang:</label>
                         <select wire:model="formCategory" class="input-field" style="height: 40px;">
-                            <option value="IoT & Lingkungan">IoT & Lingkungan</option>
-                            <option value="EdTech">EdTech</option>
-                            <option value="Healthcare">Healthcare</option>
-                            <option value="Artificial Intelligence">Artificial Intelligence</option>
-                            <option value="Mobile App">Mobile App</option>
-                            <option value="Sistem Informasi">Sistem Informasi</option>
-                            <option value="FinTech">FinTech</option>
-                            <option value="UI/UX Design">UI/UX Design</option>
-                            <option value="Software Dev">Software Dev</option>
-                            <option value="Data Science">Data Science</option>
-                            <option value="Business">Business</option>
-                            <option value="KTI">KTI</option>
+                            <option value="">-- Pilih Kategori --</option>
+                            @php
+                                $categoryOptions = [
+                                    'IoT & Lingkungan', 'EdTech', 'Healthcare', 'Artificial Intelligence',
+                                    'Mobile App', 'Sistem Informasi', 'FinTech', 'UI/UX Design',
+                                    'Software Dev', 'Data Science', 'Business', 'KTI'
+                                ];
+                            @endphp
+                            @foreach($categoryOptions as $catOpt)
+                                <option value="{{ $catOpt }}">{{ $catOpt }}</option>
+                            @endforeach
+                            @if(!empty($formCategory) && !in_array($formCategory, $categoryOptions))
+                                <option value="{{ $formCategory }}">{{ $formCategory }}</option>
+                            @endif
                         </select>
                     </div>
 
@@ -418,12 +427,25 @@
                         <button type="button" wire:click="closeAllModals" class="btn btn-sm btn-outline">Tutup</button>
                     </div>
                 @else
+                    @php
+                        $selectedInviteProj = $myOwnedProjects->firstWhere('id', $inviteCandidateProjectId);
+                        $isInviteProjFull = $selectedInviteProj && $selectedInviteProj->remaining_slots <= 0;
+                    @endphp
+
+                    @if($isInviteProjFull)
+                        <div style="background-color: #FEF3C7; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; color: #92400E; font-size: 12.5px;">
+                            <strong>Perhatian:</strong> Kuota tim untuk proyek ini sudah penuh ({{ $selectedInviteProj->filled_slots }}/{{ $selectedInviteProj->member_slots }}). Anda tidak dapat mengirimkan undangan baru ke proyek ini.
+                        </div>
+                    @endif
+
                     <form wire:submit.prevent="submitInvitation" style="display: flex; flex-direction: column; gap: 14px;">
                         <div>
                             <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Pilih Proyek:</label>
-                            <select wire:model="inviteCandidateProjectId" class="input-field" style="height: 40px; font-size: 13px;">
+                            <select wire:model.live="inviteCandidateProjectId" class="input-field" style="height: 40px; font-size: 13px;">
                                 @foreach($myOwnedProjects as $proj)
-                                    <option value="{{ $proj->id }}">{{ $proj->title }}</option>
+                                    <option value="{{ $proj->id }}">
+                                        {{ $proj->title }} ({{ $proj->remaining_slots > 0 ? "Sisa {$proj->remaining_slots} slot" : "Penuh" }})
+                                    </option>
                                 @endforeach
                             </select>
                         </div>
@@ -440,7 +462,7 @@
 
                         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
                             <button type="button" wire:click="closeAllModals" class="btn btn-sm btn-outline">Batal</button>
-                            <button type="submit" class="btn btn-sm btn-primary">
+                            <button type="submit" class="btn btn-sm btn-primary" @disabled($isInviteProjFull)>
                                 <i data-lucide="send" style="width: 14px; height: 14px;"></i>
                                 <span>Kirim Undangan Sekarang</span>
                             </button>
@@ -546,7 +568,7 @@
      ========================================== -->
 @if($isEditProfileModalOpen)
     <div class="modal-overlay" wire:click.self="closeAllModals">
-        <div class="modal-content" style="max-width: 540px; padding: 26px;">
+        <div class="modal-content" style="max-width: 580px; padding: 26px; max-height: 90vh; overflow-y: auto;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-border); padding-bottom: 12px; margin-bottom: 16px;">
                 <h3 style="font-size: 17px; font-weight: 800; color: var(--color-text-primary);">
                     Edit Profil Mahasiswa
@@ -557,29 +579,89 @@
             </div>
 
             <form wire:submit.prevent="submitEditProfile" style="display: flex; flex-direction: column; gap: 14px;">
+                <!-- Foto Profil Upload -->
                 <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Bio Perkenalan:</label>
-                    <textarea wire:model="editBio" rows="3" class="textarea-field" placeholder="Tuliskan minat dan keahlian utama Anda..."></textarea>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Foto Profil:</label>
+                    <input type="file" wire:model="editAvatarFile" accept="image/*" class="input-field" style="padding: 5px; height: 38px;" />
+                    <span style="font-size: 11px; color: var(--color-text-muted);">Format: JPG, PNG, WEBP (Maks 5MB)</span>
+                    <div wire:loading wire:target="editAvatarFile" style="font-size: 11px; color: var(--color-primary); font-weight: 600; margin-top: 4px;">
+                        Mengunggah foto sementara...
+                    </div>
+                    @error('editAvatarFile')
+                        <div style="font-size: 11px; color: #DC2626; margin-top: 4px; font-weight: 600;">{{ $message }}</div>
+                    @enderror
+                    @if ($editAvatarFile)
+                        <div style="margin-top: 6px; font-size: 11.5px; color: var(--color-success); font-weight: 700;">
+                            Foto siap diunggah: {{ $editAvatarFile->getClientOriginalName() }}
+                        </div>
+                    @endif
                 </div>
 
                 <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Ketersediaan Waktu (Jam per Minggu):</label>
-                    <input type="number" wire:model="editHoursAvailable" min="5" max="40" class="input-field" style="height: 38px;" />
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Bio Perkenalan & Deskripsi Diri:</label>
+                    <textarea wire:model="editBio" rows="3" class="textarea-field" placeholder="Ceritakan latar belakang, fokus studi, dan motivasi kolaborasi Anda..."></textarea>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div>
+                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Status Ketersediaan Waktu:</label>
+                        <select wire:model="editAvailability" class="input-field" style="height: 38px;">
+                            <option value="tersedia">Tersedia (Siap Kolaborasi)</option>
+                            <option value="terbatas">Terbatas (Waktu Fleksibel)</option>
+                            <option value="sibuk">Sibuk (Fokus Proyek Lain)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">IPK Terakhir (Skala 4.00):</label>
+                        <input type="number" wire:model="editGpa" step="0.01" min="0.00" max="4.00" class="input-field" style="height: 38px;" placeholder="Contoh: 3.85" />
+                        @error('editGpa')
+                            <div style="font-size: 11px; color: #DC2626; font-weight: 600; margin-top: 2px;">{{ $message }}</div>
+                        @enderror
+                    </div>
                 </div>
 
                 <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Keahlian (Pisahkan koma):</label>
-                    <input type="text" wire:model="editSkillsInput" class="input-field" style="height: 38px;" placeholder="Flutter, Dart, Figma, SQL..." />
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Keahlian Utama (Pisahkan koma):</label>
+                    <input type="text" wire:model="editSkillsInput" class="input-field" style="height: 38px;" placeholder="Flutter, Laravel, Python, UI/UX, PostgreSQL..." />
                 </div>
 
                 <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Minat Topik (Pisahkan koma):</label>
-                    <input type="text" wire:model="editInterestsInput" class="input-field" style="height: 38px;" placeholder="Mobile App, AI, Healthcare, IoT..." />
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Minat Topik & Riset (Pisahkan koma):</label>
+                    <input type="text" wire:model="editInterestsInput" class="input-field" style="height: 38px;" placeholder="Mobile App, Artificial Intelligence, IoT, Healthcare, EdTech..." />
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Tautan Eksternal (GitHub / LinkedIn / Website, pisahkan koma):</label>
+                    <input type="text" wire:model="editLinksInput" class="input-field" style="height: 38px;" placeholder="https://github.com/username, https://linkedin.com/in/username" />
+                </div>
+
+                <!-- Tambah Portofolio -->
+                <div style="padding: 12px; background: #F8FAFC; border: 1px solid var(--color-border); border-radius: 10px;">
+                    <label style="font-size: 12px; font-weight: 800; display: block; margin-bottom: 6px;">Tambah Berkas Portofolio Baru (Opsional):</label>
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 8px;">
+                        <input type="file" wire:model="editPortfolioFile" accept=".pdf,.doc,.docx,.zip,image/*" class="input-field" style="padding: 5px; height: 38px;" />
+                        <span style="font-size: 11px; color: var(--color-text-muted);">Format: PDF, DOCX, ZIP, JPG, PNG (Maks 10MB)</span>
+                        <div wire:loading wire:target="editPortfolioFile" style="font-size: 11px; color: var(--color-primary); font-weight: 600;">
+                            Mengunggah berkas portofolio sementara...
+                        </div>
+                        @error('editPortfolioFile')
+                            <div style="font-size: 11px; color: #DC2626; font-weight: 600;">{{ $message }}</div>
+                        @enderror
+                        @if ($editPortfolioFile)
+                            <div style="font-size: 11.5px; color: var(--color-success); font-weight: 700;">
+                                Berkas siap diunggah: {{ $editPortfolioFile->getClientOriginalName() }}
+                            </div>
+                        @endif
+                        <input type="text" wire:model="editPortfolioTitle" placeholder="Judul Portofolio / Proyek" class="input-field" style="height: 36px;" />
+                        <input type="text" wire:model="editPortfolioLink" placeholder="Atau cantumkan URL Tautan (opsional jika upload berkas)" class="input-field" style="height: 36px;" />
+                        <input type="text" wire:model="editPortfolioDesc" placeholder="Keterangan singkat luaran portofolio..." class="input-field" style="height: 36px;" />
+                    </div>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
                     <button type="button" wire:click="closeAllModals" class="btn btn-sm btn-outline">Batal</button>
-                    <button type="submit" class="btn btn-sm btn-primary">Simpan Profil</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Simpan Perubahan Profil</button>
                 </div>
             </form>
         </div>

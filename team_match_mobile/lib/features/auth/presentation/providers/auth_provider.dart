@@ -39,6 +39,46 @@ class AuthProvider extends ChangeNotifier {
         _currentProfile = await _profileRepository.getProfileById(
           _currentUser!.studentProfileId,
         );
+        _currentProfile ??= _createFallbackProfile(_currentUser!);
+      }
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  StudentProfile _createFallbackProfile(UserAccount user) {
+    return StudentProfile(
+      id: user.id,
+      fullName: 'Mahasiswa ${user.id}',
+      email: user.email,
+      studentNumberMock: '-',
+      studyProgram: 'Teknik Informatika',
+      cohortYear: 2022,
+      bio: 'Profil Mahasiswa TeamMatch',
+      skills: const ['Kolaborasi'],
+      interests: const [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  Future<void> retryLoadProfile() async {
+    if (_currentUser == null) return;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final profile = await _profileRepository.getProfileById(
+        _currentUser!.studentProfileId,
+      );
+      if (profile != null) {
+        _currentProfile = profile;
+      } else {
+        _currentProfile ??= _createFallbackProfile(_currentUser!);
       }
     } catch (e) {
       _errorMessage = e.toString();
@@ -63,6 +103,7 @@ class AuthProvider extends ChangeNotifier {
       } catch (_) {
         _currentProfile = null;
       }
+      _currentProfile ??= _createFallbackProfile(_currentUser!);
       _isLoading = false;
       notifyListeners();
       return true;
@@ -72,7 +113,7 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     } catch (e) {
-      _errorMessage = 'Gagal melakukan login demonstrasi';
+      _errorMessage = 'Gagal melakukan login: ${e.toString()}';
       _isLoading = false;
       notifyListeners();
       return false;

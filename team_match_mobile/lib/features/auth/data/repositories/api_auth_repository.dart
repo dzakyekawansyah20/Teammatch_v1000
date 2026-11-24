@@ -1,4 +1,6 @@
+import 'dart:convert';
 import '../../../../core/network/api_service.dart';
+import '../../../../core/session/session_vault.dart';
 import '../../domain/models/user_account.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -7,7 +9,20 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<UserAccount?> getCurrentUser() async {
-    return _currentUser;
+    if (_currentUser != null) {
+      return _currentUser;
+    }
+
+    try {
+      final rawSession = await SessionVault.getSession();
+      if (rawSession != null && rawSession.isNotEmpty) {
+        final Map<String, dynamic> data = jsonDecode(rawSession);
+        _currentUser = UserAccount.fromJson(data);
+        return _currentUser;
+      }
+    } catch (_) {}
+
+    return null;
   }
 
   @override
@@ -24,6 +39,10 @@ class ApiAuthRepository implements AuthRepository {
     final data = Map<String, dynamic>.from(response['data']);
 
     _currentUser = UserAccount.fromJson(data);
+
+    try {
+      await SessionVault.saveSession(jsonEncode(_currentUser!.toJson()));
+    } catch (_) {}
 
     return _currentUser!;
   }
@@ -48,5 +67,9 @@ class ApiAuthRepository implements AuthRepository {
   @override
   Future<void> logout() async {
     _currentUser = null;
+    try {
+      await SessionVault.clearSession();
+    } catch (_) {}
   }
 }
+

@@ -37,7 +37,7 @@
             style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 12px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s ease; background-color: {{ $joinReqSubTab === 'outgoing' ? 'var(--color-primary)' : 'transparent' }}; color: {{ $joinReqSubTab === 'outgoing' ? '#FFFFFF' : 'var(--color-text-secondary)' }};"
         >
             <i data-lucide="send" style="width: 15px; height: 15px;"></i>
-            <span>Lamaran Saya (Terkirim)</span>
+            <span>Permintaan Keluar</span>
             <span style="font-size: 11px; opacity: 0.8;">({{ $outgoingJoinRequests->count() }})</span>
         </button>
     </div>
@@ -64,21 +64,23 @@
                             <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
                                 <div style="display: flex; align-items: center; gap: 12px;">
                                     <img
-                                        src="{{ $req->student->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' }}"
-                                        alt="{{ $req->student->name }}"
+                                        src="{{ $req->student?->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' }}"
+                                        alt="{{ $req->student?->name ?? 'Mahasiswa' }}"
                                         style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-primary);"
                                     />
                                     <div>
                                         <div style="display: flex; align-items: center; gap: 8px;">
                                             <h4 style="font-size: 15px; font-weight: 800; color: var(--color-text-primary);">
-                                                {{ $req->student->name }}
+                                                {{ $req->student?->name ?? 'Mahasiswa' }}
                                             </h4>
-                                            <span class="badge badge-sky" style="font-size: 10.5px;">
-                                                IPK {{ number_format($req->student->gpa, 2) }}
-                                            </span>
+                                            @if($req->student && $req->student->gpa !== null)
+                                                <span class="badge badge-sky" style="font-size: 10.5px;">
+                                                    IPK {{ number_format((float) $req->student->gpa, 2) }}
+                                                </span>
+                                            @endif
                                         </div>
                                         <div style="font-size: 12px; color: var(--color-text-secondary); margin-top: 1px;">
-                                            {{ $req->student->prodi }} (Angkatan {{ $req->student->cohort }})
+                                            {{ $req->student?->prodi ?? 'Mahasiswa' }} @if($req->student?->cohort)(Angkatan {{ $req->student->cohort }})@endif
                                         </div>
                                     </div>
                                 </div>
@@ -110,7 +112,7 @@
                                 </div>
                                 <div style="font-size: 12px; margin-bottom: 8px;">
                                     <span style="color: var(--color-text-muted); font-weight: 600;">Posisi yang Dilamar:</span>
-                                    <span class="badge badge-primary" style="font-size: 11px; margin-left: 6px;">{{ $req->role_applied }}</span>
+                                    <span class="badge badge-primary" style="font-size: 11px; margin-left: 6px;">{{ ($req->role_applied && $req->role_applied !== 'lamaran') ? $req->role_applied : 'Anggota Tim' }}</span>
                                 </div>
                                 @if($req->message)
                                     <p style="font-size: 12.5px; color: var(--color-text-primary); font-style: italic; background: #FFFFFF; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--color-border-subtle);">
@@ -224,7 +226,7 @@
                             </div>
 
                             <div style="padding: 12px; background: var(--color-surface-variant); border-radius: 10px; font-size: 12.5px; margin-bottom: 14px;">
-                                <div><strong>Posisi Dilamar:</strong> <span class="badge badge-primary" style="font-size: 10.5px;">{{ $req->role_applied }}</span></div>
+                                <div><strong>Posisi Dilamar:</strong> <span class="badge badge-primary" style="font-size: 10.5px;">{{ ($req->role_applied && $req->role_applied !== 'lamaran') ? $req->role_applied : 'Anggota Tim' }}</span></div>
                                 @if($req->message)
                                     <div style="margin-top: 6px; color: var(--color-text-secondary);">
                                         "{{ $req->message }}"

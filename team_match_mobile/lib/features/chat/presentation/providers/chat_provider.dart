@@ -10,6 +10,7 @@ class ChatProvider extends ChangeNotifier {
   Conversation? _activeConversation;
   List<Message> _activeMessages = [];
   bool _isLoading = false;
+  bool _isDeleting = false;
   String? _errorMessage;
 
   ChatProvider({required ChatRepository chatRepository})
@@ -159,16 +160,74 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> markAsRead(String conversationId) async {
+  Future<bool> deleteMessage(String messageId, {String? currentUserId}) async {
+    _isDeleting = true;
     try {
-      await _chatRepository.markConversationAsRead(conversationId);
+      await _chatRepository.deleteMessage(
+        messageId,
+        currentUserId: currentUserId,
+      );
+      _activeMessages.removeWhere((m) => m.id == messageId);
+
+      // Sinkronkan lastMessage di _conversations jika pesan yang dihapus adalah pesan terakhir
+      if (_activeConversation != null) {
+        final lastMsg = _activeMessages.isNotEmpty ? _activeMessages.last : null;
+        final index = _conversations.indexWhere((c) => c.id == _activeConversation!.id);
+        if (index != -1) {
+          _conversations[index] = _conversations[index].copyWith(
+            lastMessage: lastMsg,
+            updatedAt: lastMsg?.sentAt ?? _conversations[index].updatedAt,
+          );
+        }
+      }
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    } finally {
+      _isDeleting = false;
+    }
+  }
+
+  Future<void> markAsRead(
+    String conversationId, {
+    String? currentUserId,
+    String? partnerId,
+  }) async {
+    try {
+      await _chatRepository.markConversationAsRead(
+        conversationId,
+        currentUserId: currentUserId,
+        partnerId: partnerId,
+      );
       final index = _conversations.indexWhere((c) => c.id == conversationId);
       if (index != -1) {
         _conversations[index] = _conversations[index].copyWith(unreadCount: 0);
-        notifyListeners();
       }
+      if (_activeConversation?.id == conversationId) {
+        _activeMessages = _activeMessages.map((m) {
+          if (partnerId != null && m.senderId == partnerId) {
+            return m.copyWith(localStatus: MessageStatus.read);
+          }
+          return m;
+        }).toList();
+      }
+      notifyListeners();
     } catch (e) {
       // Silently ignore
     }
+  }
+
+  Future<void> refreshActiveMessages() async {
+    if (_activeConversation == null || _isDeleting) return;
+    try {
+      final updated = await _chatRepository.getMessages(_activeConversation!.id);
+      if (_isDeleting) return;
+      _activeMessages = updated;
+      notifyListeners();
+    } catch (_) {}
   }
 }

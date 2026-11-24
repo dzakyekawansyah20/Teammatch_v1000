@@ -4,6 +4,7 @@ import '../../../../app/router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/skill_chip.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
@@ -19,9 +20,20 @@ class CandidateProfileScreen extends StatelessWidget {
   void _handleStartChat(BuildContext context) async {
     final authProv = context.read<AuthProvider>();
     final chatProv = context.read<ChatProvider>();
-    final currentStudentId = authProv.currentProfile?.id;
+    final currentStudentId =
+        authProv.currentUser?.id ?? authProv.currentProfile?.id;
 
-    if (currentStudentId == null) return;
+    if (currentStudentId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sesi pengguna belum siap. Silakan login kembali untuk mengirim pesan.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
     try {
       await chatProv.openChatWith(
@@ -103,16 +115,23 @@ class CandidateProfileScreen extends StatelessWidget {
                       CircleAvatar(
                         radius: 36,
                         backgroundColor: AppColors.primaryPale,
-                        child: Text(
-                          candidate.fullName.isNotEmpty
-                              ? candidate.fullName[0]
-                              : 'K',
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                          ),
-                        ),
+                        backgroundImage: (candidate.avatarUrl != null && candidate.avatarUrl!.isNotEmpty)
+                            ? AppImageHelper.getImageProvider(candidate.avatarUrl)
+                            : null,
+                        child: (candidate.avatarUrl == null ||
+                                candidate.avatarUrl!.isEmpty ||
+                                AppImageHelper.getImageProvider(candidate.avatarUrl) == null)
+                            ? Text(
+                                candidate.fullName.isNotEmpty
+                                    ? candidate.fullName[0]
+                                    : 'K',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : null,
                       ),
                       const SizedBox(width: 16),
                       Expanded(

@@ -1,7 +1,6 @@
 import '../../features/auth/domain/models/user_account.dart';
 import '../../features/chat/domain/models/conversation.dart';
 import '../../features/chat/domain/models/message.dart';
-import '../../features/profile/domain/models/portfolio_item.dart';
 import '../../features/profile/domain/models/student_profile.dart';
 import '../../features/projects/domain/models/join_request.dart';
 import '../../features/projects/domain/models/project.dart';
@@ -70,36 +69,7 @@ class MockSeedData {
         'https://github.com/dummy-fauzan/flutter-showcase',
         'https://linkedin.com/in/dummy-ahmad-fauzan',
       ],
-      portfolioItems: [
-        PortfolioItem(
-          id: 'cert-1-1',
-          title: 'Sertifikat Juara 1 Gemastik Pemrograman Aplikasi',
-          imageUrl:
-              'https://images.unsplash.com/photo-1589330694653-dad6ef0140be?w=600',
-          description:
-              'Juara 1 Pagelaran Mahasiswa Nasional Bidang TIK (Gemastik) divisi Pengembangan Aplikasi Perangkat Bergerak dengan implementasi Flutter & Clean Architecture.',
-          link: 'https://github.com/dummy-fauzan/flutter-showcase',
-          date: DateTime(2025, 11, 15),
-          verificationStatus: 'verified',
-          reviewerNotes:
-              'Portofolio lengkap dan telah divalidasi resmi oleh Dosen Pembimbing.',
-          verifiedAt: DateTime(2025, 11, 20),
-        ),
-        PortfolioItem(
-          id: 'cert-1-2',
-          title: 'Sertifikat Google Associate Android Developer',
-          imageUrl:
-              'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=600',
-          description:
-              'Sertifikasi kompetensi resmi tingkat internasional dalam merancang, membangun, dan menguji aplikasi mobile berstandar industri modern.',
-          link: 'https://linkedin.com/in/dummy-ahmad-fauzan',
-          date: DateTime(2025, 8, 20),
-          verificationStatus: 'verified',
-          reviewerNotes:
-              'Sertifikasi kompetensi Google terverifikasi valid.',
-          verifiedAt: DateTime(2025, 8, 25),
-        ),
-      ],
+      portfolioItems: const [],
       availability: 'Tersedia',
       projectCount: 3,
       gpa: 3.78,
@@ -125,22 +95,7 @@ class MockSeedData {
       portfolioLinks: [
         'https://notion.so/dummy-siti/system-requirement-sample',
       ],
-      portfolioItems: [
-        PortfolioItem(
-          id: 'cert-2-1',
-          title: 'Sertifikat Professional Scrum Master I',
-          imageUrl:
-              'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=600',
-          description:
-              'Sertifikasi keahlian dalam memimpin sprint Agile, menyusun product backlog, dan memfasilitasi kolaborasi tim lintas disiplin.',
-          link: 'https://notion.so/dummy-siti/system-requirement-sample',
-          date: DateTime(2025, 9, 10),
-          verificationStatus: 'verified',
-          reviewerNotes:
-              'Sertifikasi Scrum Master valid dan terverifikasi di Scrum.org.',
-          verifiedAt: DateTime(2025, 9, 15),
-        ),
-      ],
+      portfolioItems: const [],
       availability: 'Tersedia',
       projectCount: 2,
       gpa: 3.92,
@@ -158,20 +113,7 @@ class MockSeedData {
       skills: ['Laravel', 'PHP', 'MySQL', 'REST API', 'Docker'],
       interests: ['Backend Development', 'IoT Platform', 'Cloud Computing'],
       portfolioLinks: ['https://github.com/dummy-budi/laravel-rest-api'],
-      portfolioItems: [
-        PortfolioItem(
-          id: 'cert-3-1',
-          title: 'Sertifikat Backend Masterclass Laravel & Docker',
-          imageUrl:
-              'https://images.unsplash.com/photo-1589330694653-dad6ef0140be?w=600',
-          description:
-              'Pelatihan intensif arsitektur RESTful API high-performance, Redis caching, dan pipeline kontainerisasi Docker.',
-          link: 'https://github.com/dummy-budi/laravel-rest-api',
-          date: DateTime(2025, 10, 5),
-          verificationStatus: 'pending',
-          reviewerNotes: 'Menunggu review dari Dosen Koordinator PJBL.',
-        ),
-      ],
+      portfolioItems: const [],
       availability: 'Tersedia',
       projectCount: 4,
       gpa: 3.65,
@@ -195,21 +137,7 @@ class MockSeedData {
       ],
       interests: ['Design System', 'EdTech', 'Creative Branding'],
       portfolioLinks: ['https://behance.net/dummy-dewi-ux'],
-      portfolioItems: [
-        PortfolioItem(
-          id: 'cert-4-1',
-          title: 'Sertifikat Juara 2 UI/UX National Design Challenge',
-          imageUrl:
-              'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=600',
-          description:
-              'Penghargaan perancangan antarmuka aplikasi edukasi ramah disabilitas berbasis pedoman aksesibilitas WCAG 2.1 level AA.',
-          link: 'https://behance.net/dummy-dewi-ux',
-          date: DateTime(2025, 12, 1),
-          verificationStatus: 'revision',
-          reviewerNotes:
-              'Tautan Figma memerlukan izin akses (permission denied). Mohon ubah pengaturan share link menjadi Anyone with the link can view.',
-        ),
-      ],
+      portfolioItems: const [],
       availability: 'Tersedia',
       projectCount: 2,
       gpa: 3.84,
@@ -227,20 +155,7 @@ class MockSeedData {
       skills: ['Python', 'Machine Learning', 'TensorFlow', 'Computer Vision'],
       interests: ['Artificial Intelligence', 'Smart City', 'Robotics'],
       portfolioLinks: ['https://github.com/dummy-reza/ai-waste-classifier'],
-      portfolioItems: [
-        PortfolioItem(
-          id: 'cert-5-1',
-          title: 'Sertifikat Deep Learning & Computer Vision',
-          imageUrl:
-              'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=600',
-          description:
-              'Sertifikasi perancangan model CNN dan transfer learning untuk klasifikasi citra real-time dengan TensorFlow.',
-          link: 'https://github.com/dummy-reza/ai-waste-classifier',
-          date: DateTime(2025, 7, 18),
-          verificationStatus: 'pending',
-          reviewerNotes: 'Menunggu review dokumen sertifikat oleh Dosen.',
-        ),
-      ],
+      portfolioItems: const [],
       availability: 'Sibuk',
       projectCount: 3,
       gpa: 3.50,
@@ -258,22 +173,7 @@ class MockSeedData {
       skills: ['IoT', 'Arduino', 'ESP32', 'Embedded C', 'MQTT'],
       interests: ['Hardware Automation', 'Smart City', 'Green Tech'],
       portfolioLinks: ['https://github.com/dummy-nabila/esp32-sensors'],
-      portfolioItems: [
-        PortfolioItem(
-          id: 'cert-6-1',
-          title: 'Sertifikat Embedded Systems & IoT Engineering',
-          imageUrl:
-              'https://images.unsplash.com/photo-1589330694653-dad6ef0140be?w=600',
-          description:
-              'Sertifikasi perancangan modul sensor ESP32, komunikasi data MQTT/HTTP, dan integrasi dashboard telemetri.',
-          link: 'https://github.com/dummy-nabila/esp32-sensors',
-          date: DateTime(2025, 8, 30),
-          verificationStatus: 'verified',
-          reviewerNotes:
-              'Purwarupa IoT dan implementasi sensor ESP32 telah divalidasi.',
-          verifiedAt: DateTime(2025, 9, 5),
-        ),
-      ],
+      portfolioItems: const [],
       availability: 'Tersedia',
       projectCount: 1,
       gpa: 3.42,

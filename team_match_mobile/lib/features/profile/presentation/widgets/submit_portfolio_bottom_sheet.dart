@@ -1,25 +1,25 @@
+import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_smart_image.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/models/portfolio_item.dart';
 
 class SubmitPortfolioBottomSheet extends StatefulWidget {
   final String title;
-  final Function(PortfolioItem item) onSubmit;
+  final FutureOr<void> Function(PortfolioItem item) onSubmit;
 
   const SubmitPortfolioBottomSheet({
     super.key,
-    this.title = 'Upload Sertifikat / Portofolio',
+    this.title = 'Upload Sertifikat (PDF)',
     required this.onSubmit,
   });
 
   static Future<void> show(
     BuildContext context, {
-    String title = 'Upload Sertifikat / Portofolio',
-    required Function(PortfolioItem item) onSubmit,
+    String title = 'Upload Sertifikat (PDF)',
+    required FutureOr<void> Function(PortfolioItem item) onSubmit,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -44,38 +44,12 @@ class _SubmitPortfolioBottomSheetState
   final _linkController = TextEditingController();
 
   DateTime _selectedDate = DateTime.now();
-  String? _selectedImageUrl;
+  String? _selectedPdfPath;
   String? _selectedFileName;
+  int? _selectedFileSize;
+  bool _isSubmitting = false;
 
-  final List<Map<String, String>> _sampleCertificates = const [
-    {
-      'label': 'Sertifikat Prestasi',
-      'badge': 'Lomba',
-      'title': 'Sertifikat Juara 1 Gemastik Pemrograman Aplikasi',
-      'desc':
-          'Pencapaian Juara 1 Kategori Pengembangan Perangkat Lunak tingkat Nasional.',
-      'url':
-          'https://images.unsplash.com/photo-1589330694653-dad6ef0140be?w=600',
-    },
-    {
-      'label': 'Sertifikat Kursus',
-      'badge': 'Kompetensi',
-      'title': 'Sertifikat Google Associate Android Developer',
-      'desc':
-          'Sertifikasi kompetensi resmi Google Developers untuk rekayasa aplikasi Android modern.',
-      'url':
-          'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=600',
-    },
-    {
-      'label': 'Sertifikat Kelulusan',
-      'badge': 'Profesi',
-      'title': 'Sertifikat Professional Scrum Master I',
-      'desc':
-          'Sertifikasi penguasaan kerangka kerja Agile dan Scrum tingkat internasional dari Scrum.org.',
-      'url':
-          'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=600',
-    },
-  ];
+  static const int _maxFileSizeBytes = 10 * 1024 * 1024; // 10 MB
 
   @override
   void dispose() {
@@ -85,26 +59,75 @@ class _SubmitPortfolioBottomSheetState
     super.dispose();
   }
 
-  Future<void> _pickImageFromGallery() async {
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  Future<void> _pickPdfFile() async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1920,
-        maxHeight: 1920,
-        imageQuality: 85,
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
       );
-      if (picked != null) {
-        setState(() {
-          _selectedImageUrl = picked.path;
-          _selectedFileName = picked.name;
-        });
+
+      if (file == null) {
+        return;
       }
+
+      final ext = file.extension?.toLowerCase();
+
+      // 1. Validasi format file harus PDF
+      if (ext != 'pdf') {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Format file ditolak. Sertifikat harus berupa dokumen PDF (.pdf).',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      // 2. Validasi ukuran file maksimal 10 MB
+      final fileSize = file.lengthSync() ?? (await file.length()) ?? 0;
+      if (fileSize > _maxFileSizeBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Ukuran file PDF melebihi batas 10 MB (${_formatFileSize(fileSize)}). Silakan pilih dokumen lain.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      final resolvedPath = file.path ?? file.name;
+
+      setState(() {
+        _selectedPdfPath = resolvedPath;
+        _selectedFileName = file.name;
+        _selectedFileSize = fileSize;
+
+        if (_titleController.text.trim().isEmpty) {
+          final cleanTitle = file.name
+              .replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '')
+              .replaceAll(RegExp(r'[_-]'), ' ');
+          _titleController.text = cleanTitle;
+        }
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memilih foto: $e'),
+          content: Text('Gagal memilih file PDF: $e'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -126,20 +149,7 @@ class _SubmitPortfolioBottomSheetState
     }
   }
 
-  void _selectSample(Map<String, String> sample) {
-    setState(() {
-      _selectedImageUrl = sample['url'];
-      _selectedFileName = '${sample['label']}.jpg';
-      if (_titleController.text.trim().isEmpty) {
-        _titleController.text = sample['title']!;
-      }
-      if (_descController.text.trim().isEmpty) {
-        _descController.text = sample['desc']!;
-      }
-    });
-  }
-
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     final title = _titleController.text.trim();
     final desc = _descController.text.trim();
     final link = _linkController.text.trim();
@@ -157,30 +167,62 @@ class _SubmitPortfolioBottomSheetState
     if (desc.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Keterangan / deskripsi kontribusi wajib diisi'),
+          content: Text('Keterangan / deskripsi sertifikat wajib diisi'),
           backgroundColor: AppColors.error,
         ),
       );
       return;
     }
 
-    final finalImage =
-        _selectedImageUrl ?? _sampleCertificates.first['url']!;
+    final effectivePdf = _selectedPdfPath ??
+        (link.toLowerCase().endsWith('.pdf') ? link : null);
 
-    final newItem = PortfolioItem(
-      id: 'cert-${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      description: desc,
-      imageUrl: finalImage,
-      link: link.isNotEmpty ? link : null,
-      date: _selectedDate,
-      verificationStatus: 'pending',
-      reviewerNotes:
-          'Menunggu peninjauan & verifikasi oleh Dosen Koordinator PJBL.',
-    );
+    if (effectivePdf == null || effectivePdf.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Silakan pilih dokumen sertifikat berformat PDF (.pdf) terlebih dahulu.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
-    widget.onSubmit(newItem);
-    Navigator.of(context).pop();
+    setState(() => _isSubmitting = true);
+
+    try {
+      final newItem = PortfolioItem(
+        id: 'cert-${DateTime.now().millisecondsSinceEpoch}',
+        title: title,
+        description: desc,
+        imageUrl: null,
+        link: effectivePdf,
+        date: _selectedDate,
+        verificationStatus: 'verified',
+        reviewerNotes: 'Dokumen sertifikat PDF resmi berhasil disimpan.',
+        verifiedAt: DateTime.now(),
+      );
+
+      final result = widget.onSubmit(newItem);
+      if (result is Future) {
+        await result;
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan sertifikat: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
@@ -213,7 +255,7 @@ class _SubmitPortfolioBottomSheetState
             ),
           ),
 
-          // 1. Header (Identik Web)
+          // Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
             child: Row(
@@ -223,21 +265,21 @@ class _SubmitPortfolioBottomSheetState
                   height: 42,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                      colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x332563EB),
+                        color: Color(0x33DC2626),
                         blurRadius: 8,
                         offset: Offset(0, 3),
                       ),
                     ],
                   ),
                   child: const Icon(
-                    Icons.card_membership_rounded,
+                    Icons.picture_as_pdf_rounded,
                     color: Colors.white,
                     size: 22,
                   ),
@@ -258,7 +300,7 @@ class _SubmitPortfolioBottomSheetState
                       ),
                       const SizedBox(height: 2),
                       const Text(
-                        'Unggah bukti foto dokumen untuk diverifikasi langsung oleh Dosen PJBL',
+                        'Unggah dokumen sertifikat resmi berformat PDF (.pdf)',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: Color(0xFF64748B),
@@ -280,7 +322,7 @@ class _SubmitPortfolioBottomSheetState
           ),
           const Divider(height: 1, color: Color(0xFFE2E8F0)),
 
-          // 2. Scrollable Body
+          // Scrollable Body
           Flexible(
             child: SingleChildScrollView(
               padding: EdgeInsets.only(
@@ -292,7 +334,7 @@ class _SubmitPortfolioBottomSheetState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Blue Info Callout (SPK SAW C5) - Identik Web
+                  // Info Callout
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
@@ -305,14 +347,14 @@ class _SubmitPortfolioBottomSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
-                          Icons.check_circle_outline_rounded,
+                          Icons.verified_rounded,
                           size: 18,
                           color: Color(0xFF2563EB),
                         ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Portofolio yang telah disetujui (ACC) oleh Dosen akan mendapatkan lencana ✓ Terverifikasi Dosen dan mendongkrak bobot kriteria C5 (1.00) pada sistem rekomendasi tim SPK SAW.',
+                            'Sertifikat berformat PDF akan disimpan ke server profil mahasiswa untuk melengkapi portofolio dan mendukung skor rekomendasi tim SPK SAW.',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF1E40AF),
@@ -413,9 +455,9 @@ class _SubmitPortfolioBottomSheetState
                   ),
                   const SizedBox(height: 16),
 
-                  // Field 5: Pilih Foto Sertifikat / Bukti: (Dropzone Style)
+                  // Field 5: Pilih Dokumen Sertifikat (PDF)
                   const Text(
-                    'Pilih Foto Sertifikat / Bukti:',
+                    'Pilih Dokumen Sertifikat (PDF):',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -424,113 +466,125 @@ class _SubmitPortfolioBottomSheetState
                   ),
                   const SizedBox(height: 8),
 
-                  if (_selectedImageUrl != null &&
-                      _selectedImageUrl!.isNotEmpty) ...[
-                    // Preview Gambar Terpilih
+                  if (_selectedPdfPath != null &&
+                      _selectedPdfPath!.isNotEmpty) ...[
+                    // Preview Dokumen PDF Terpilih
                     Container(
                       width: double.infinity,
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: const Color(0xFFFEF2F2),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: const Color(0xFFBFDBFE),
+                          color: const Color(0xFFFECACA),
                           width: 1.5,
                         ),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Row(
                         children: [
-                          Stack(
-                            alignment: Alignment.topRight,
-                            children: [
-                              AppSmartImage(
-                                imageSource: _selectedImageUrl,
-                                height: 160,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFFCA5A5),
                               ),
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: CircleAvatar(
-                                  radius: 16,
-                                  backgroundColor: Colors.black54,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    icon: const Icon(
-                                      Icons.close,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                    onPressed: () {
-                                      setState(() {
-                                        _selectedImageUrl = null;
-                                        _selectedFileName = null;
-                                      });
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
                             ),
-                            child: Row(
+                            child: const Icon(
+                              Icons.picture_as_pdf_rounded,
+                              size: 26,
+                              color: Color(0xFFDC2626),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.image_rounded,
-                                  size: 18,
-                                  color: Color(0xFF2563EB),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFDC2626),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        'PDF',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    if (_selectedFileSize != null)
+                                      Text(
+                                        _formatFileSize(_selectedFileSize!),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF64748B),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    _selectedFileName ?? 'Foto Sertifikat Terpilih',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
+                                const SizedBox(height: 4),
+                                Text(
+                                  _selectedFileName ?? 'dokumen_sertifikat.pdf',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0F172A),
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                OutlinedButton(
-                                  key: const Key('btn_pick_portfolio_gallery'),
-                                  onPressed: _pickImageFromGallery,
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    minimumSize: const Size(0, 30),
-                                    side: const BorderSide(
-                                      color: Color(0xFF2563EB),
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Ganti Foto dari Galeri HP',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF2563EB),
-                                    ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'File PDF siap disimpan ke profil',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF16A34A),
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.refresh_rounded,
+                              color: Color(0xFF2563EB),
+                            ),
+                            tooltip: 'Pilih File PDF Lain',
+                            onPressed: _pickPdfFile,
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Color(0xFFEF4444),
+                            ),
+                            tooltip: 'Hapus Pilihan',
+                            onPressed: () {
+                              setState(() {
+                                _selectedPdfPath = null;
+                                _selectedFileName = null;
+                                _selectedFileSize = null;
+                              });
+                            },
+                          ),
                         ],
                       ),
                     ),
                   ] else ...[
-                    // Dropzone Container (Identik Web)
+                    // Dropzone Container untuk PDF
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -549,24 +603,24 @@ class _SubmitPortfolioBottomSheetState
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: 48,
-                            height: 48,
+                            width: 52,
+                            height: 52,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: const Color(0xFFFEE2E2),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(0xFFDBEAFE),
+                                color: const Color(0xFFFECACA),
                               ),
                             ),
                             child: const Icon(
-                              Icons.cloud_upload_outlined,
-                              size: 26,
-                              color: Color(0xFF2563EB),
+                              Icons.picture_as_pdf_rounded,
+                              size: 28,
+                              color: Color(0xFFDC2626),
                             ),
                           ),
                           const SizedBox(height: 10),
                           const Text(
-                            'Pilih Foto Sertifikat dari File HP',
+                            'Pilih Dokumen Sertifikat (PDF)',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -575,7 +629,7 @@ class _SubmitPortfolioBottomSheetState
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Klik untuk membuka galeri foto atau dokumen sertifikat Anda',
+                            'Format yang didukung hanya dokumen PDF (.pdf) maks 10 MB',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: Color(0xFF64748B),
@@ -584,28 +638,28 @@ class _SubmitPortfolioBottomSheetState
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton.icon(
-                            key: const Key('btn_pick_portfolio_gallery'),
-                            onPressed: _pickImageFromGallery,
+                            key: const Key('btn_pick_portfolio_pdf'),
+                            onPressed: _pickPdfFile,
                             icon: const Icon(
-                              Icons.photo_library_outlined,
+                              Icons.file_open_rounded,
                               size: 16,
                             ),
                             label: const Text(
-                              'Telusuri Berkas dari Galeri HP (JPG, PNG, WebP maks 5 MB)',
+                              'Pilih File PDF dari Perangkat',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF2563EB),
+                              foregroundColor: const Color(0xFFDC2626),
                               side: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.2,
+                                color: Color(0xFFDC2626),
+                                width: 1.3,
                               ),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
+                                horizontal: 18,
+                                vertical: 10,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(999),
@@ -617,143 +671,12 @@ class _SubmitPortfolioBottomSheetState
                     ),
                   ],
 
-                  // Sampel Sertifikat Demo (Identik Web)
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Atau gunakan sampel sertifikat demo:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _sampleCertificates.map((sample) {
-                        final isSel = _selectedImageUrl == sample['url'];
-                        return GestureDetector(
-                          onTap: () => _selectSample(sample),
-                          child: Container(
-                            width: 140,
-                            margin: const EdgeInsets.only(right: 10),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: isSel
-                                    ? const Color(0xFF2563EB)
-                                    : const Color(0xFFE2E8F0),
-                                width: isSel ? 2.0 : 1.0,
-                              ),
-                              boxShadow: [
-                                if (isSel)
-                                  const BoxShadow(
-                                    color: Color(0x222563EB),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                              ],
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Stack(
-                                  children: [
-                                    AppSmartImage(
-                                      imageSource: sample['url']!,
-                                      height: 70,
-                                      width: 140,
-                                      fit: BoxFit.cover,
-                                    ),
-                                    if (isSel)
-                                      Positioned(
-                                        top: 5,
-                                        right: 5,
-                                        child: Container(
-                                          padding: const EdgeInsets.all(2),
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFF2563EB),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(
-                                            Icons.check,
-                                            size: 12,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    Positioned(
-                                      bottom: 4,
-                                      left: 5,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withAlpha(160),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          sample['badge']!,
-                                          style: const TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        sample['label']!,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: isSel
-                                              ? const Color(0xFF2563EB)
-                                              : const Color(0xFF0F172A),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        sample['title']!,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          color: Color(0xFF64748B),
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-
-                  // Bottom Button Submit (Identik Web)
-                  const SizedBox(height: 22),
+                  // Bottom Button Submit: "Simpan Perubahan Profil"
+                  const SizedBox(height: 24),
                   AppButton(
-                    label: 'Kirim untuk Verifikasi Dosen',
-                    icon: Icons.send_rounded,
+                    label: 'Simpan Perubahan Profil',
+                    icon: Icons.save_rounded,
+                    isLoading: _isSubmitting,
                     onPressed: _handleSubmit,
                   ),
                 ],

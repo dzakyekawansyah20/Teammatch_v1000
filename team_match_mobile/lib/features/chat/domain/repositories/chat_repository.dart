@@ -15,5 +15,10 @@ abstract class ChatRepository {
   });
   Future<void> togglePinConversation(String conversationId);
   Future<void> deleteConversation(String conversationId);
-  Future<void> markConversationAsRead(String conversationId);
+  Future<void> deleteMessage(String messageId, {String? currentUserId});
+  Future<void> markConversationAsRead(
+    String conversationId, {
+    String? currentUserId,
+    String? partnerId,
+  });
 }

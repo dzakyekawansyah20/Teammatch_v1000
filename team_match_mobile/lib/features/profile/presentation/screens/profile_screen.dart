@@ -181,7 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   void _openSubmitPortfolio(BuildContext context, StudentProfile student) {
     SubmitPortfolioBottomSheet.show(
       context,
-      title: 'Upload Sertifikat / Portofolio',
+      title: 'Upload Sertifikat (PDF)',
       onSubmit: (newItem) async {
         final updatedItems =
             List<PortfolioItem>.from(student.portfolioItems)..add(newItem);
@@ -207,9 +207,20 @@ class _ProfileScreenState extends State<ProfileScreen>
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'Portofolio berhasil diajukan dan sedang menunggu verifikasi Dosen.',
+                  'Sertifikat PDF berhasil disimpan ke profil.',
                 ),
                 backgroundColor: AppColors.primary,
+              ),
+            );
+          }
+        } else {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  profileProv.errorMessage ?? 'Gagal menyimpan sertifikat ke profil.',
+                ),
+                backgroundColor: AppColors.error,
               ),
             );
           }
@@ -285,11 +296,53 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
 
     if (student == null) {
+      if (authProvider.isAuthenticated) {
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.person_off_outlined,
+                    size: 56,
+                    color: AppColors.error,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Gagal Memuat Profil Mahasiswa',
+                    style: AppTypography.headingMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    authProvider.errorMessage ??
+                        'Tidak dapat mengambil data profil dari server. Silakan coba lagi.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.caption,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: () => authProvider.retryLoadProfile(),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Coba Lagi'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return EmptyView(
         title: 'Profil Belum Tersedia',
-        message: 'Silakan masuk dengan salah satu akun demo mahasiswa.',
-        actionLabel: 'Pilih Akun Demo',
-        onAction: () => _showSwitchAccountSheet(context),
+        message: 'Silakan masuk dengan akun mahasiswa.',
+        actionLabel: 'Login',
+        onAction: () => Navigator.of(context).pushNamed(AppRoutes.login),
       );
     }
 
@@ -588,6 +641,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                         fontWeight: FontWeight.w500,
                       ),
                     ),
+                    if (student.email != null && student.email!.isNotEmpty) ...[
+                      const Text(
+                        '•',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                      Text(
+                        student.email!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -1142,9 +1209,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                   child: Column(
                     children: [
                       const Icon(
-                        Icons.card_membership_rounded,
-                        size: 36,
-                        color: AppColors.textMuted,
+                        Icons.picture_as_pdf_rounded,
+                        size: 38,
+                        color: Color(0xFFDC2626),
                       ),
                       const SizedBox(height: 8),
                       const Text(
@@ -1157,7 +1224,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Unggah sertifikat dan bukti portofolio Anda untuk diverifikasi oleh Dosen.',
+                        'Unggah dokumen sertifikat resmi berformat PDF untuk melengkapi profil Anda.',
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
@@ -1169,7 +1236,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         onPressed: () => _openSubmitPortfolio(context, student),
                         icon: const Icon(Icons.add_rounded, size: 15),
                         label: const Text(
-                          'Ajukan Portofolio Pertama',
+                          'Unggah Sertifikat PDF',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
