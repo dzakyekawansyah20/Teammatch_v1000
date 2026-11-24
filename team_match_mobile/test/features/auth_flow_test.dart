@@ -24,7 +24,7 @@ void main() {
       expect(find.text('Rekomendasi Cerdas SPK SAW'), findsOneWidget);
     });
 
-    testWidgets('LoginScreen validation shows error on empty submit', (
+    testWidgets('LoginScreen renders redesigned elements & validates fields', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -32,20 +32,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('TeamMatch Mobile'), findsOneWidget);
-      expect(find.textContaining('Mode Demonstrasi Mock'), findsOneWidget);
-
-      // Clear the text fields
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'ahmad.fauzan@student.ac.id'),
-        '',
+      // Verify neomorphic elements & title
+      expect(find.textContaining('satu pintu masuk cerdas untuk mahasiswa'), findsOneWidget);
+      expect(find.text('Selamat datang kembali'), findsOneWidget);
+      expect(
+        find.text('Masuk menggunakan akun mahasiswa yang telah terdaftar.'),
+        findsOneWidget,
       );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'demo12345'),
-        '',
-      );
+      expect(find.text('Email Kampus Mahasiswa'), findsOneWidget);
+      expect(find.text('Kata Sandi'), findsOneWidget);
+      expect(find.text('Ingat saya'), findsOneWidget);
+      expect(find.text('Lupa sandi?'), findsOneWidget);
+      expect(find.text('Masuk Akun'), findsOneWidget);
+      expect(find.text('Daftar Baru'), findsOneWidget);
 
-      // Scroll to button and submit
+      // Submit empty form
       await tester.ensureVisible(find.text('Masuk Akun'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Masuk Akun'));
@@ -53,9 +54,22 @@ void main() {
 
       expect(find.text('Email wajib diisi'), findsOneWidget);
       expect(find.text('Kata sandi wajib diisi'), findsOneWidget);
+
+      // Enter invalid email format
+      await tester.enterText(find.byType(TextField).first, 'invalidemail');
+      await tester.tap(find.text('Masuk Akun'));
+      await tester.pumpAndSettle();
+      expect(find.text('Format email tidak valid'), findsOneWidget);
+
+      // Enter valid email and short password
+      await tester.enterText(find.byType(TextField).first, 'test@student.ac.id');
+      await tester.enterText(find.byType(TextField).last, '123');
+      await tester.tap(find.text('Masuk Akun'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kata sandi minimal 6 karakter'), findsOneWidget);
     });
 
-    testWidgets('LoginScreen quick demo chips selection works', (
+    testWidgets('LoginScreen "Lupa sandi?" dialog displays guidance', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -63,16 +77,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Scroll and tap Siti chip
-      await tester.ensureVisible(find.text('Siti'));
+      await tester.ensureVisible(find.text('Lupa sandi?'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Siti'));
+      await tester.tap(find.text('Lupa sandi?'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.widgetWithText(TextFormField, 'siti.nurhaliza@student.ac.id'),
-        findsOneWidget,
-      );
+      expect(find.text('Lupa Kata Sandi?'), findsOneWidget);
+      expect(find.text('Mengerti'), findsOneWidget);
+
+      await tester.tap(find.text('Mengerti'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lupa Kata Sandi?'), findsNothing);
     });
 
     testWidgets('RegisterScreen form validation & interaction', (

@@ -485,3 +485,14 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+@keyframes floatDecor {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel-decor g[fill="url(#tile)"],
+  .panel-decor g[stroke-width="3.5"] {
+    animation: floatDecor 7s ease-in-out infinite;
+  }
+}
+
