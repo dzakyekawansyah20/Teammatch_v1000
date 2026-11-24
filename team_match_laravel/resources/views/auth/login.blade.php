@@ -4,114 +4,337 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Masuk - TeamMatch</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="icon" type="image/png" href="{{ asset('logon.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
         body {
             min-height: 100vh;
-            margin: 0;
-            display: grid;
-            place-items: center;
-            padding: 24px;
-            background: #f1f5f9;
-            color: #0f172a;
-            font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-        }
-        .login-card {
             width: 100%;
-            max-width: 420px;
-            padding: 36px;
-            border: 1px solid #e2e8f0;
-            border-radius: 20px;
-            background: #fff;
-            box-shadow: 0 20px 50px rgba(15, 23, 42, .08);
-        }
-        .brand {
+            background-color: #0A0F1D;
+            background-image:
+                linear-gradient(rgba(10, 15, 29, 0.55), rgba(10, 15, 29, 0.55)),
+                url("{{ asset('bgblurlogin.webp') }}");
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
             display: flex;
             align-items: center;
-            gap: 12px;
-            margin-bottom: 30px;
+            justify-content: center;
+            padding: 24px 16px;
+            color: #0F172A;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-size: 16px;
+            line-height: 1.5;
         }
-        .brand-mark {
-            display: grid;
-            width: 44px;
-            height: 44px;
-            place-items: center;
-            border-radius: 13px;
-            background: #2563eb;
-            color: #fff;
-            font-weight: 900;
+        .login-split-card {
+            width: 100%;
+            max-width: 1000px;
+            background-color: #FFFFFF;
+            border-radius: 28px;
+            box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.15);
+            display: flex;
+            flex-direction: row;
+            overflow: hidden;
+            min-height: 620px;
+            position: relative;
         }
-        label {
-            display: block;
-            margin: 18px 0 7px;
-            font-size: 13px;
-            font-weight: 700;
+        .login-left-panel {
+            flex: 0 0 46%;
+            margin: 12px;
+            border-radius: 26px;
+            background: linear-gradient(175deg, #071E56 0%, #0F3894 28%, #1D6AE5 62%, #42B3F5 88%, #67E8F9 100%);
+            position: relative;
+            overflow: hidden;
+            padding: 42px 34px 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            color: #FFFFFF;
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.45), 0 16px 36px rgba(7, 30, 86, 0.35);
         }
-        input {
+        .login-right-panel {
+            flex: 0 0 54%;
+            padding: 40px 44px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .input-wrapper {
+            position: relative;
+        }
+        .input-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94A3B8;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+        }
+        .form-input {
+            width: 100%;
+            height: 39px;
+            padding: 0 12px 0 38px;
+            border-radius: 12px;
+            border: 1.5px solid #E2E8F0;
+            font-size: 13.5px;
+            color: #0F172A;
+            background-color: #FFFFFF;
+            outline: none;
             box-sizing: border-box;
-            width: 100%;
-            padding: 12px 13px;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            font: inherit;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            font-family: inherit;
         }
-        input:focus {
-            border-color: #2563eb;
-            outline: 3px solid #dbeafe;
+        .form-input:focus {
+            border-color: #2563EB;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
         }
-        .submit {
+        .form-input-password {
+            padding: 0 40px 0 38px;
+        }
+        .btn-submit {
             width: 100%;
-            margin-top: 24px;
-            padding: 12px;
-            border: 0;
-            border-radius: 10px;
-            background: #2563eb;
-            color: #fff;
-            font: inherit;
-            font-weight: 800;
+            height: 40px;
+            padding: 0 18px;
+            border-radius: 12px;
+            background-color: #2563EB;
+            color: #FFFFFF;
+            border: none;
+            font-size: 14px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
             cursor: pointer;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+            transition: all 0.15s ease;
+            font-family: inherit;
         }
-        .error {
-            margin-top: 6px;
-            color: #b91c1c;
+        .btn-submit:hover {
+            background-color: #1D4ED8;
+            transform: translateY(-1px);
+        }
+        .error-box {
+            background-color: #FEF2F2;
+            border: 1px solid #FECACA;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            color: #991B1B;
             font-size: 12px;
+            line-height: 1.4;
         }
-        @media (max-width: 480px) {
-            .login-card { padding: 26px 22px; }
+        @media (max-width: 820px) {
+            .login-split-card {
+                flex-direction: column;
+                max-width: 480px;
+            }
+            .login-left-panel {
+                display: none;
+            }
+            .login-right-panel {
+                flex: 1 1 100%;
+                padding: 32px 24px;
+            }
         }
     </style>
 </head>
 <body>
-    <main class="login-card">
-        <div class="brand">
-            <div class="brand-mark" aria-hidden="true">TM</div>
-            <div>
-                <div style="font-size: 20px; font-weight: 900;">TeamMatch</div>
-                <div style="margin-top: 3px; color: #64748b; font-size: 13px;">Portal Kolaborasi PJBL</div>
+    <div class="login-split-card">
+        <!-- ================= LEFT VISUAL PANEL ================= -->
+        <div class="login-left-panel">
+            <!-- Decorative Glowing Wave Ribbons -->
+            <svg style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;" viewBox="0 0 400 600" fill="none" preserveAspectRatio="none">
+                <path d="M-50 320 C100 260, 220 340, 450 180" stroke="rgba(255, 255, 255, 0.22)" stroke-width="28" stroke-linecap="round"/>
+                <path d="M80 300 L140 270" stroke="rgba(255, 255, 255, 0.3)" stroke-width="14" stroke-linecap="round"/>
+            </svg>
+
+            <!-- Decorative Floating Glass Spheres / Bubbles -->
+            <div style="position: absolute; top: 28px; right: 24px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0.02) 100%); border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(3px); pointer-events: none; z-index: 1;"></div>
+            <div style="position: absolute; top: 235px; right: 38px; width: 78px; height: 78px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 60%, rgba(255, 255, 255, 0.02) 100%); border: 1px solid rgba(255, 255, 255, 0.32); backdrop-filter: blur(4px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); pointer-events: none; z-index: 1;"></div>
+            <div style="position: absolute; bottom: 210px; left: -24px; width: 100px; height: 100px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.08) 60%, rgba(255, 255, 255, 0) 100%); border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(3px); pointer-events: none; z-index: 1;"></div>
+
+            <!-- Glowing Ambient Sparkles -->
+            <div style="position: absolute; top: 55px; left: 230px; width: 4px; height: 4px; border-radius: 50%; background-color: #FFFFFF; box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.8); pointer-events: none; z-index: 1;"></div>
+            <div style="position: absolute; top: 95px; left: 265px; width: 3px; height: 3px; border-radius: 50%; background-color: #FFFFFF; box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.7); pointer-events: none; z-index: 1;"></div>
+
+            <!-- Top Content: Headline & Subheadline -->
+            <div style="position: relative; z-index: 2;">
+                <h1 style="font-size: 31px; font-weight: 800; line-height: 1.22; letter-spacing: -0.5px; margin: 0 0 16px 0; color: #FFFFFF; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);">
+                    Mulai Perjalanan<br>Kolaborasi Tim
+                </h1>
+                <p style="font-size: 13.5px; line-height: 1.6; color: rgba(255, 255, 255, 0.92); margin: 0; max-width: 320px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);">
+                    Satu pintu masuk cerdas untuk mahasiswa. Temukan tim proyek terbaik Anda, kembangkan ide, dan capai kesuksesan bersama.
+                </p>
+            </div>
+
+            <!-- Centered Logo at Bottom -->
+            <div style="position: relative; z-index: 2; margin-top: 36px; display: flex; align-items: center; justify-content: center; width: 100%; padding-bottom: 8px;">
+                <img src="{{ asset('logorv.png') }}" alt="TeamMatch" style="width: 100%; max-width: 220px; max-height: 220px; object-fit: contain; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.55)) drop-shadow(0 0 10px rgba(255, 255, 255, 0.35)); display: block;">
             </div>
         </div>
 
-        <h1 style="margin: 0; font-size: 25px; font-weight: 850;">Masuk ke akun Anda</h1>
-        <p style="margin: 8px 0 24px; color: #64748b; font-size: 14px;">
-            Masukkan email dan password akun yang terdaftar. Contoh email: nama@kampus.ac.id.
-        </p>
+        <!-- ================= RIGHT FORM PANEL ================= -->
+        <div class="login-right-panel">
+            <!-- Subtle Ambient Blue Glow in Top-Right -->
+            <div style="position: absolute; top: -50px; right: -50px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(96, 165, 250, 0.35) 0%, rgba(147, 197, 253, 0.18) 45%, transparent 75%); filter: blur(32px); pointer-events: none; z-index: 0;"></div>
 
-        <form method="POST" action="{{ route('login') }}">
-            @csrf
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@kampus.ac.id" autocomplete="username" required autofocus>
-            @error('email')
-                <div class="error" role="alert">{{ $message }}</div>
-            @enderror
+            <!-- 3 Decorative Ornaments -->
+            <div style="position: absolute; top: 28px; right: 34px; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.85) 0%, rgba(191, 219, 254, 0.45) 50%, rgba(147, 197, 253, 0.15) 100%); border: 1.5px solid rgba(255, 255, 255, 0.85); box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.6); backdrop-filter: blur(4px); pointer-events: none; z-index: 0;"></div>
+            <div style="position: absolute; top: 84px; right: 88px; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, rgba(147, 197, 253, 0.7) 0%, rgba(37, 99, 235, 0.3) 100%); border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 4px 10px rgba(37, 99, 235, 0.1); pointer-events: none; z-index: 0;"></div>
+            <div style="position: absolute; bottom: -25px; left: -25px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(191, 219, 254, 0.25) 0%, transparent 70%); filter: blur(20px); pointer-events: none; z-index: 0;"></div>
 
-            <label for="password">Password</label>
-            <input id="password" name="password" type="password" placeholder="Masukkan password akun" autocomplete="current-password" required>
-            @error('password')
-                <div class="error" role="alert">{{ $message }}</div>
-            @enderror
+            <!-- Header Title Centered -->
+            <div style="margin-bottom: 24px; text-align: center; position: relative; z-index: 1;">
+                <h2 style="font-size: 26px; font-weight: 800; color: #0F172A; letter-spacing: -0.5px; margin: 0 0 6px 0; line-height: 1.25;">
+                    Selamat datang kembali di TeamMatch.
+                </h2>
+                <p style="font-size: 13.5px; color: #64748B; margin: 0; line-height: 1.5;">
+                    Masukkan email kampus Anda untuk masuk ke sistem TeamMatch.
+                </p>
+            </div>
 
-            <button class="submit" type="submit">Masuk</button>
-        </form>
-    </main>
+            <!-- Error Alerts -->
+            @if ($errors->any())
+                <div class="error-box" role="alert" style="position: relative; z-index: 1;">
+                    <i data-lucide="alert-circle" style="width: 16px; height: 16px; color: #DC2626; flex-shrink: 0;"></i>
+                    <span>{{ $errors->first() }}</span>
+                </div>
+            @endif
+
+            <!-- Form -->
+            <form method="POST" action="{{ route('login') }}" style="position: relative; z-index: 1;">
+                @csrf
+
+                <!-- Email Field -->
+                <div style="margin-bottom: 16px;">
+                    <div style="margin-bottom: 6px;">
+                        <label for="email" style="font-size: 12.5px; font-weight: 600; color: #334155;">
+                            Email Kampus / NIDN
+                        </label>
+                    </div>
+                    <div class="input-wrapper">
+                        <div class="input-icon">
+                            <i data-lucide="mail" style="width: 16px; height: 16px;"></i>
+                        </div>
+                        <input
+                            id="email"
+                            name="email"
+                            type="text"
+                            value="{{ old('email', 'admin.pjbl@kampus.ac.id') }}"
+                            placeholder="admin.pjbl@kampus.ac.id atau nama@student.ac.id"
+                            autocomplete="username"
+                            required
+                            autofocus
+                            class="form-input"
+                        >
+                    </div>
+                </div>
+
+                <!-- Password Field -->
+                <div style="margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                        <label for="password" style="font-size: 12.5px; font-weight: 600; color: #334155;">
+                            Kata Sandi
+                        </label>
+                    </div>
+                    <div class="input-wrapper">
+                        <div class="input-icon">
+                            <i data-lucide="lock" style="width: 16px; height: 16px;"></i>
+                        </div>
+                        <input
+                            id="password"
+                            name="password"
+                            type="password"
+                            value="admin123"
+                            placeholder="••••••••••••"
+                            autocomplete="current-password"
+                            required
+                            class="form-input form-input-password"
+                        >
+                        <button
+                            type="button"
+                            id="togglePassword"
+                            style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #94A3B8; display: flex; align-items: center; padding: 2px;"
+                            title="Tampilkan sandi"
+                        >
+                            <i id="eyeIcon" data-lucide="eye" style="width: 16px; height: 16px;"></i>
+                        </button>
+                    </div>
+                    <div style="font-size: 11px; font-weight: 400; color: #94A3B8; margin-top: 5px; line-height: 1.5;">
+                        Minimal 6 karakter kombinasi huruf dan angka.
+                    </div>
+                </div>
+
+                <!-- Remember Me & Forgot Password Row -->
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; font-weight: 400; color: #475569; user-select: none;">
+                        <input
+                            type="checkbox"
+                            name="remember"
+                            id="remember"
+                            checked
+                            style="width: 15px; height: 15px; accent-color: #2563EB; border-radius: 4px; cursor: pointer;"
+                        >
+                        <span>Ingat saya</span>
+                    </label>
+
+                    <button
+                        type="button"
+                        onclick="alert('Fitur reset kata sandi telah disimulasikan. Silakan gunakan password default akun Anda.');"
+                        style="background: none; border: none; color: #2563EB; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 0; font-family: inherit;"
+                    >
+                        Lupa sandi?
+                    </button>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn-submit">
+                    <span>Masuk ke Akun</span>
+                    <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i>
+                </button>
+            </form>
+
+            <!-- Footer Terms -->
+            <div style="margin-top: 22px; text-align: center; font-size: 11px; font-weight: 400; color: #94A3B8; line-height: 1.5; position: relative; z-index: 1;">
+                Dengan masuk, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi Portal TeamMatch Kampus.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
+        const toggleBtn = document.getElementById('togglePassword');
+        const passInput = document.getElementById('password');
+        const eyeIcon = document.getElementById('eyeIcon');
+        if (toggleBtn && passInput && eyeIcon) {
+            toggleBtn.addEventListener('click', () => {
+                const isPassword = passInput.type === 'password';
+                passInput.type = isPassword ? 'text' : 'password';
+                eyeIcon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            });
+        }
+    </script>
 </body>
 </html>

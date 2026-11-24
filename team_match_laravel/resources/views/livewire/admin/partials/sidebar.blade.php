@@ -2,8 +2,8 @@
     <!-- Brand Header -->
     <div style="height: 68px; padding: 0 20px; border-bottom: 1px solid var(--color-border); display: flex; alignItems: center; justifyContent: space-between;">
         <div style="display: flex; align-items: center; gap: 12px;">
-            <div style="width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 900; font-size: 18px; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);">
-                TM
+            <div style="width: 38px; height: 38px; border-radius: 12px; background: #FFFFFF; border: 1.5px solid #BFDBFE; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15); flex-shrink: 0; overflow: hidden; padding: 2px;">
+                <img src="{{ asset('logon.png') }}" alt="TeamMatch" style="width: 100%; height: 100%; object-fit: contain;">
             </div>
             <div>
                 <h1 style="font-size: 16px; font-weight: 800; color: var(--color-text-primary); line-height: 1.1;">

@@ -4,8 +4,8 @@
         <!-- Brand Header -->
         <div style="padding: 18px 20px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-border-subtle);">
             <div wire:click="setTab('home')" style="display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none;">
-                <div style="width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 900; font-size: 16px; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);">
-                    TM
+                <div style="width: 40px; height: 40px; border-radius: 12px; background: #FFFFFF; border: 1.5px solid #BFDBFE; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15); flex-shrink: 0; overflow: hidden; padding: 3px;">
+                    <img src="{{ asset('logon.png') }}" alt="TeamMatch" style="width: 100%; height: 100%; object-fit: contain;">
                 </div>
                 <div>
                     <div style="display: flex; align-items: center; gap: 6px;">
