@@ -4,6 +4,10 @@ echo ========================================================
 echo   MENJALANKAN APLIKASI MOBILE KE HP USB (INFINIX)
 echo ========================================================
 echo.
+
+set "JAVA_HOME=C:\Program Files\Java\jdk-23"
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+
 echo Memeriksa perangkat Android terhubung via USB...
 cd /d "%~dp0team_match_mobile"
 flutter devices
