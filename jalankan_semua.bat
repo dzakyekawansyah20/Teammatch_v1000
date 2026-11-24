@@ -8,7 +8,7 @@ echo ========================================================
 echo.
 echo Pilih opsi yang ingin Anda jalankan:
 echo [1] Jalankan Portal Web (Web Mahasiswa 5173 + Web Admin 5174)
-echo [2] Jalankan Mobile ke HP Android via USB (Infinix)
+echo [2] Jalankan Mobile (Google Chrome / HP Android USB)
 echo [3] Jalankan Backend Laravel (Port 8000)
 echo [4] Bangun Berkas APK Baru (Release APK untuk HP)
 echo [5] Jalankan SEMUANYA Sekaligus (Web + Backend + Mobile USB)
@@ -29,7 +29,7 @@ call "%~dp0jalankan_web_react.bat"
 goto MENU
 
 :RUN_MOBILE
-call "%~dp0jalankan_mobile_usb.bat"
+call "%~dp0jalankan_mobile.bat"
 goto MENU
 
 :RUN_LARAVEL

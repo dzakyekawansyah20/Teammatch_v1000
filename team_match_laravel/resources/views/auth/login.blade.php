@@ -51,7 +51,10 @@
             flex: 0 0 46%;
             margin: 12px;
             border-radius: 26px;
-            background: linear-gradient(175deg, #071E56 0%, #0F3894 28%, #1D6AE5 62%, #42B3F5 88%, #67E8F9 100%);
+            background:
+                radial-gradient(120% 45% at 70% 100%, rgba(37,99,235,.55) 0%, rgba(37,99,235,0) 70%),
+                radial-gradient(50% 30% at 50% 75%, rgba(59,130,246,.25) 0%, rgba(59,130,246,0) 100%),
+                linear-gradient(180deg, #061a4d 0%, #08236b 45%, #0a2f8f 80%, #0d3fb5 100%);
             position: relative;
             overflow: hidden;
             padding: 42px 34px 28px;
@@ -140,6 +143,16 @@
             font-size: 12px;
             line-height: 1.4;
         }
+        @keyframes floatDecor {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .panel-decor g[fill="url(#tile)"],
+            .panel-decor g[stroke-width="3.5"] {
+                animation: floatDecor 7s ease-in-out infinite;
+            }
+        }
         @media (max-width: 820px) {
             .login-split-card {
                 flex-direction: column;
@@ -159,20 +172,73 @@
     <div class="login-split-card">
         <!-- ================= LEFT VISUAL PANEL ================= -->
         <div class="login-left-panel">
-            <!-- Decorative Glowing Wave Ribbons -->
-            <svg style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;" viewBox="0 0 400 600" fill="none" preserveAspectRatio="none">
-                <path d="M-50 320 C100 260, 220 340, 450 180" stroke="rgba(255, 255, 255, 0.22)" stroke-width="28" stroke-linecap="round"/>
-                <path d="M80 300 L140 270" stroke="rgba(255, 255, 255, 0.3)" stroke-width="14" stroke-linecap="round"/>
+                        <!-- Decorative SVG Layer -->
+            <svg class="panel-decor" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; z-index: 1;" viewBox="0 0 688 883" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="rib" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+                  <stop offset=".5" stop-color="#fff" stop-opacity=".22"/>
+                  <stop offset="1" stop-color="#fff" stop-opacity=".05"/>
+                </linearGradient>
+                <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".30"/>
+                  <stop offset="1" stop-color="#fff" stop-opacity=".08"/>
+                </linearGradient>
+                <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+                  <feGaussianBlur stdDeviation="4" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+
+              <!-- pita gelombang tengah (kiri-bawah naik ke kanan-atas) -->
+              <path d="M0 500 C150 520 300 470 430 400 S620 260 688 240 L688 300 C600 320 480 420 340 480 S100 560 0 560Z" fill="url(#rib)"/>
+              <!-- pita gelombang kanan-bawah -->
+              <path d="M300 883 C420 840 560 800 688 700 L688 760 C580 840 450 870 380 883Z" fill="url(#rib)"/>
+              <path d="M400 883 C500 860 600 820 688 770 L688 883Z" fill="url(#rib)" opacity=".7"/>
+
+              <!-- jaringan kanan atas -->
+              <g stroke="#fff" stroke-opacity=".4" stroke-width="1.2" fill="none">
+                <line x1="502" y1="121" x2="594" y2="63"/>
+                <line x1="594" y1="63" x2="688" y2="76"/>
+                <line x1="594" y1="63" x2="587" y2="139"/>
+                <line x1="502" y1="121" x2="541" y2="170"/>
+              </g>
+              <g fill="#bfe3ff" filter="url(#glow)">
+                <circle cx="594" cy="63" r="11"/>
+                <circle cx="502" cy="121" r="7"/>
+              </g>
+
+              <!-- jaringan kiri bawah -->
+              <g stroke="#fff" stroke-opacity=".4" stroke-width="1.2" fill="none">
+                <line x1="0" y1="735" x2="58" y2="722"/>
+                <line x1="58" y1="722" x2="134" y2="786"/>
+                <line x1="134" y1="786" x2="224" y2="823"/>
+                <line x1="134" y1="786" x2="0" y2="800"/>
+                <line x1="134" y1="786" x2="95" y2="883"/>
+              </g>
+              <g fill="#bfe3ff" filter="url(#glow)">
+                <circle cx="58" cy="722" r="9"/>
+                <circle cx="134" cy="786" r="12"/>
+                <circle cx="224" cy="823" r="8"/>
+              </g>
+
+              <!-- 3 ikon kaca -->
+              <g fill="url(#tile)" stroke="#fff" stroke-opacity=".45" stroke-width="1.5">
+                <rect x="541" y="139" width="92" height="92" rx="22"/>  <!-- pengguna -->
+                <rect x="476" y="336" width="92" height="92" rx="22"/>  <!-- kode -->
+                <rect x="76"  y="384" width="92" height="92" rx="22"/>  <!-- checklist -->
+              </g>
+              <g stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <!-- users -->
+                <circle cx="587" cy="174" r="8"/><path d="M570 206 q0-16 17-16 t17 16"/>
+                <circle cx="566" cy="180" r="5"/><circle cx="608" cy="180" r="5"/>
+                <!-- code -->
+                <path d="M504 370 l-14 12 14 12 M548 370 l14 12 -14 12 M532 364 l-12 36"/>
+                <!-- clipboard -->
+                <rect x="104" y="402" width="36" height="44" rx="6"/><rect x="114" y="396" width="16" height="9" rx="3"/>
+                <path d="M112 418 l4 4 7-8 M112 436 l4 4 7-8 M128 420 h6 M128 438 h6"/>
+              </g>
             </svg>
-
-            <!-- Decorative Floating Glass Spheres / Bubbles -->
-            <div style="position: absolute; top: 28px; right: 24px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0.02) 100%); border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(3px); pointer-events: none; z-index: 1;"></div>
-            <div style="position: absolute; top: 235px; right: 38px; width: 78px; height: 78px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 60%, rgba(255, 255, 255, 0.02) 100%); border: 1px solid rgba(255, 255, 255, 0.32); backdrop-filter: blur(4px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); pointer-events: none; z-index: 1;"></div>
-            <div style="position: absolute; bottom: 210px; left: -24px; width: 100px; height: 100px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.08) 60%, rgba(255, 255, 255, 0) 100%); border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(3px); pointer-events: none; z-index: 1;"></div>
-
-            <!-- Glowing Ambient Sparkles -->
-            <div style="position: absolute; top: 55px; left: 230px; width: 4px; height: 4px; border-radius: 50%; background-color: #FFFFFF; box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.8); pointer-events: none; z-index: 1;"></div>
-            <div style="position: absolute; top: 95px; left: 265px; width: 3px; height: 3px; border-radius: 50%; background-color: #FFFFFF; box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.7); pointer-events: none; z-index: 1;"></div>
 
             <!-- Top Content: Headline & Subheadline -->
             <div style="position: relative; z-index: 2;">
@@ -186,7 +252,7 @@
 
             <!-- Centered Logo at Bottom -->
             <div style="position: relative; z-index: 2; margin-top: 36px; display: flex; align-items: center; justify-content: center; width: 100%; padding-bottom: 8px;">
-                <img src="{{ asset('logorv.png') }}" alt="TeamMatch" style="width: 100%; max-width: 220px; max-height: 220px; object-fit: contain; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.55)) drop-shadow(0 0 10px rgba(255, 255, 255, 0.35)); display: block;">
+                <img src="{{ asset('logorv.png') }}" alt="TeamMatch" style="width: 100%; max-width: 220px; max-height: 220px; object-fit: contain; filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 3px rgba(255,255,255,.7)) drop-shadow(0 0 14px rgba(255,255,255,.35)); display: block;">
             </div>
         </div>
 
