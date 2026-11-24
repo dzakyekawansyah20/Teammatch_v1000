@@ -195,5 +195,57 @@ void main() {
       expect(fromJson.id, 'u-1');
       expect(fromJson.email, 'test@student.ac.id');
     });
+
+    test('PortfolioItem status normalization and API parsing', () {
+      final apiData = {
+        'id': '10',
+        'nama': 'Ahmad Fauzi',
+        'nim': '220101001',
+        'jurusan': 'Teknik Informatika',
+        'ipk': '3.75',
+        'foto_profil': 'uploads/avatars/avatar_1.jpg',
+        'portofolio': [
+          {
+            'id': 'p-1',
+            'title': 'Sertifikat Flutter',
+            'file_url': 'uploads/portfolio/cert.pdf',
+            'verification_status': 'terverifikasi',
+          },
+          {
+            'id': 'p-2',
+            'title': 'UI Design Figma',
+            'link': 'https://figma.com/design',
+            'verification_status': 'revisi',
+            'reviewer_notes': 'Harap lampirkan bukti PDF resmi',
+          },
+          {
+            'id': 'p-3',
+            'title': 'REST API Golang',
+            'file_url': 'uploads/portfolio/api.zip',
+            'verification_status': 'menunggu',
+          }
+        ]
+      };
+
+      final profile = StudentProfile.fromApiJson(apiData);
+
+      expect(profile.fullName, 'Ahmad Fauzi');
+      expect(profile.gpa, 3.75);
+      expect(profile.avatarUrl, 'uploads/avatars/avatar_1.jpg');
+      expect(profile.portfolioItems.length, 3);
+
+      final item1 = profile.portfolioItems[0];
+      expect(item1.verificationStatus, 'verified');
+      expect(item1.link, 'uploads/portfolio/cert.pdf');
+
+      final item2 = profile.portfolioItems[1];
+      expect(item2.verificationStatus, 'revision');
+      expect(item2.reviewerNotes, 'Harap lampirkan bukti PDF resmi');
+
+      final item3 = profile.portfolioItems[2];
+      expect(item3.verificationStatus, 'pending');
+
+      expect(profile.portfolioVerificationStatus, 'revision');
+    });
   });
 }

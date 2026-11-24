@@ -21,14 +21,14 @@ class StudentProfile {
 
   String get portfolioVerificationStatus {
     if (portfolioItems.isEmpty) return 'unsubmitted';
-    if (portfolioItems.any((item) => item.verificationStatus == 'verified')) {
-      return 'verified';
+    if (portfolioItems.any((item) => item.verificationStatus == 'revision' || item.verificationStatus == 'revisi')) {
+      return 'revision';
     }
-    if (portfolioItems.any((item) => item.verificationStatus == 'pending')) {
+    if (portfolioItems.any((item) => item.verificationStatus == 'pending' || item.verificationStatus == 'menunggu')) {
       return 'pending';
     }
-    if (portfolioItems.any((item) => item.verificationStatus == 'revision')) {
-      return 'revision';
+    if (portfolioItems.any((item) => item.verificationStatus == 'verified' || item.verificationStatus == 'terverifikasi')) {
+      return 'verified';
     }
     return 'unsubmitted';
   }
@@ -229,17 +229,9 @@ class StudentProfile {
         final raw = rawItems[i];
         if (raw is Map) {
           final m = Map<String, dynamic>.from(raw);
-          final link = m['file_url']?.toString() ?? m['link']?.toString();
-          items.add(
-            PortfolioItem(
-              id: m['id']?.toString() ?? 'porto-$id-$i',
-              title: m['title']?.toString() ?? 'Portofolio ${i + 1}',
-              description: m['description']?.toString() ?? '',
-              link: link,
-              imageUrl: m['image_url']?.toString() ?? (link != null && (link.endsWith('.png') || link.endsWith('.jpg') || link.endsWith('.jpeg')) ? link : null),
-              verificationStatus: m['verification_status']?.toString() ?? 'verified',
-            ),
-          );
+          if (m['id'] == null) m['id'] = 'porto-$id-$i';
+          if (m['title'] == null) m['title'] = 'Portofolio ${i + 1}';
+          items.add(PortfolioItem.fromJson(m));
         } else if (raw is String && raw.isNotEmpty) {
           items.add(
             PortfolioItem(

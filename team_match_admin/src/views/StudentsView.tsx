@@ -148,11 +148,37 @@ export const StudentsView: React.FC = () => {
                   {/* Avatar, Name & NIM */}
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <img
-                        src={s.avatar}
-                        alt={s.name}
-                        style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--color-border)' }}
-                      />
+                      <div style={{ position: 'relative', width: '38px', height: '38px', flexShrink: 0 }}>
+                        {s.avatar ? (
+                          <img
+                            src={s.avatar}
+                            alt={s.name}
+                            style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--color-border)' }}
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                              const fallback = (e.target as HTMLElement).nextElementSibling as HTMLElement;
+                              if (fallback) fallback.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <div
+                          style={{
+                            display: s.avatar ? 'none' : 'flex',
+                            width: '38px',
+                            height: '38px',
+                            borderRadius: '50%',
+                            backgroundColor: '#E2E8F0',
+                            color: '#475569',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 700,
+                            fontSize: '14px',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          {s.name.charAt(0).toUpperCase()}
+                        </div>
+                      </div>
                       <div>
                         <p style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
                           {s.name}
@@ -267,10 +293,17 @@ export const StudentsView: React.FC = () => {
                         Belum Ada Tim
                       </span>
                     ) : (
-                      <span className="badge badge-success" style={{ fontSize: '11px' }}>
-                        <Check size={12} />
-                        {s.statusTeam}
-                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+                        <span className={`badge ${s.statusTeam === 'Ketua Tim' ? 'badge-primary' : 'badge-success'}`} style={{ fontSize: '11px' }}>
+                          <Check size={12} />
+                          {s.statusTeam}
+                        </span>
+                        {s.activeProjectName && (
+                          <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600, maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.activeProjectName}>
+                            {s.activeProjectName}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </td>
 

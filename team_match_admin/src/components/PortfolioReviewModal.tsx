@@ -180,9 +180,9 @@ export const PortfolioReviewModal: React.FC = () => {
             {item.description}
           </p>
 
-          {item.link && (
+          {(item.fileUrl || item.link) && (
             <a
-              href={item.link}
+              href={item.fileUrl || item.link}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -200,7 +200,7 @@ export const PortfolioReviewModal: React.FC = () => {
               }}
             >
               <ExternalLink size={14} />
-              <span>Buka Tautan Portofolio / Bukti Eksternal &rarr;</span>
+              <span>{item.fileUrl ? 'Buka Berkas Portofolio / Dokumen (PDF) ↗' : 'Buka Tautan Portofolio / Bukti Eksternal ↗'}</span>
             </a>
           )}
         </div>

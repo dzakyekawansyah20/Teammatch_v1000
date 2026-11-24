@@ -481,22 +481,42 @@ export const PortfolioVerificationView: React.FC = () => {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div
-                        style={{
-                          width: '38px',
-                          height: '38px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--color-primary)',
-                          color: '#FFFFFF',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 800,
-                          fontSize: '14px',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {student.name.charAt(0)}
+                      <div style={{ position: 'relative', width: '38px', height: '38px', flexShrink: 0 }}>
+                        {student.avatar ? (
+                          <img
+                            src={student.avatar}
+                            alt={student.name}
+                            style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '50%',
+                              objectFit: 'cover',
+                              border: '1px solid var(--color-border)',
+                            }}
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                              const fallback = (e.target as HTMLElement).nextElementSibling as HTMLElement;
+                              if (fallback) fallback.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <div
+                          style={{
+                            display: student.avatar ? 'none' : 'flex',
+                            width: '38px',
+                            height: '38px',
+                            borderRadius: '50%',
+                            backgroundColor: 'var(--color-primary)',
+                            color: '#FFFFFF',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 800,
+                            fontSize: '14px',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {student.name.charAt(0)}
+                        </div>
                       </div>
                       <div>
                         <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-text-primary)' }}>
@@ -579,11 +599,32 @@ export const PortfolioVerificationView: React.FC = () => {
                     onClick={() => openPortfolioReviewModal(student.id, student.name, item)}
                     title="Klik untuk melihat pratinjau penuh"
                   >
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                    />
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)',
+                          color: '#93C5FD',
+                          gap: '8px',
+                        }}
+                      >
+                        <Award size={44} />
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#CBD5E1' }}>
+                          Dokumen / Berkas Portofolio (PDF)
+                        </span>
+                      </div>
+                    )}
                     <div
                       style={{
                         position: 'absolute',
@@ -622,7 +663,7 @@ export const PortfolioVerificationView: React.FC = () => {
                         }}
                       >
                         <Eye size={11} />
-                        <span>Pratinjau Foto</span>
+                        <span>Pratinjau Berkas</span>
                       </span>
                     </div>
                   </div>
@@ -637,11 +678,11 @@ export const PortfolioVerificationView: React.FC = () => {
                       {item.description}
                     </p>
 
-                    {/* External Link */}
-                    {item.link && (
+                    {/* External Link or File Link */}
+                    {(item.fileUrl || item.link) && (
                       <div style={{ marginBottom: '12px' }}>
                         <a
-                          href={item.link}
+                          href={item.fileUrl || item.link}
                           target="_blank"
                           rel="noreferrer"
                           style={{
@@ -656,7 +697,7 @@ export const PortfolioVerificationView: React.FC = () => {
                           }}
                         >
                           <ExternalLink size={12} />
-                          <span>{item.link}</span>
+                          <span>{item.fileUrl ? 'Buka Berkas Sertifikat (PDF) ↗' : (item.link || '')}</span>
                         </a>
                       </div>
                     )}

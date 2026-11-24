@@ -17,6 +17,7 @@ export interface PortfolioItem {
   id: string;
   title: string;
   imageUrl?: string;
+  fileUrl?: string;
   description: string;
   link?: string;
   date?: string;
