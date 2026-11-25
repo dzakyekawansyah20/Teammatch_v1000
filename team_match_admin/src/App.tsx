@@ -22,7 +22,6 @@ import { PortfolioVerificationView } from './views/PortfolioVerificationView';
 import { ProjectsView } from './views/ProjectsView';
 import { StudentsView } from './views/StudentsView';
 import { CompetitionsView } from './views/CompetitionsView';
-import { SawConfigView } from './views/SawConfigView';
 import { ReportsView } from './views/ReportsView';
 import { LoginView } from './views/LoginView';
 
@@ -42,8 +41,6 @@ const AdminContent: React.FC = () => {
         return <StudentsView />;
       case 'competitions':
         return <CompetitionsView />;
-      case 'saw':
-        return <SawConfigView />;
       case 'reports':
         return <ReportsView />;
       default:

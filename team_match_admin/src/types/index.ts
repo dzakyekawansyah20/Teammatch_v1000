@@ -4,7 +4,6 @@ export type AdminTab =
   | 'projects'
   | 'students'
   | 'competitions'
-  | 'saw'
   | 'reports';
 
 export interface ProjectMember {
@@ -104,20 +103,6 @@ export interface ActivityLog {
   detail: string;
   time: string;
   type: 'info' | 'success' | 'warning';
-}
-
-export interface SawRankResult {
-  student: StudentProfile;
-  normalized: {
-    c1: number;
-    c2: number;
-    c3: number;
-    c4: number;
-    c5: number;
-    c6: number;
-  };
-  score: number;
-  scorePercent: number;
 }
 
 export interface ToastItem {

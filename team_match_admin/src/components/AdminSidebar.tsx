@@ -6,9 +6,7 @@ import {
   FolderKanban,
   Users,
   Trophy,
-  Sliders,
   FileText,
-  RotateCcw,
   X,
   ExternalLink,
   LogOut,
@@ -21,7 +19,7 @@ interface SidebarProps {
 }
 
 export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { activeTab, setActiveTab, resetData, logout, projects, students } = useAdmin();
+  const { activeTab, setActiveTab, logout, projects, students } = useAdmin();
 
   const pendingCount = projects.filter((p) => p.status === 'pending').length;
   const unassignedCount = students.filter((s) => s.statusTeam === 'Belum Ada Tim').length;
@@ -271,31 +269,6 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           </button>
 
           <button
-            onClick={() => handleNav('saw')}
-            className={`btn-nav ${activeTab === 'saw' ? 'active' : ''}`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '10px 14px',
-              borderRadius: '12px',
-              border: activeTab === 'saw' ? '1px solid var(--color-primary-light)' : '1px solid transparent',
-              backgroundColor: activeTab === 'saw' ? 'var(--color-primary-pale)' : 'transparent',
-              color: activeTab === 'saw' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-              fontWeight: activeTab === 'saw' ? 700 : 500,
-              fontSize: '13px',
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Sliders size={18} />
-              <span>Konfigurasi SPK SAW</span>
-            </div>
-          </button>
-
-          <button
             onClick={() => handleNav('reports')}
             className={`btn-nav ${activeTab === 'reports' ? 'active' : ''}`}
             style={{
@@ -321,7 +294,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           </button>
         </nav>
 
-        {/* User Profile & Reset Data Footer */}
+        {/* User Profile Footer */}
         <div
           style={{
             padding: '14px',
@@ -338,7 +311,6 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               borderRadius: '12px',
               backgroundColor: '#FFFFFF',
               border: '1px solid var(--color-border)',
-              marginBottom: '10px',
             }}
           >
             <div
@@ -373,63 +345,20 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
-                color: 'var(--color-text-muted)',
+                color: '#DC2626',
                 padding: '4px',
                 borderRadius: '6px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                transition: 'color 0.15s ease',
               }}
               title="Keluar dari sesi Admin"
-              onMouseEnter={(e) => ((e.currentTarget.style.color = '#DC2626'))}
-              onMouseLeave={(e) => ((e.currentTarget.style.color = 'var(--color-text-muted)'))}
+              onMouseEnter={(e) => ((e.currentTarget.style.color = '#B91C1C'))}
+              onMouseLeave={(e) => ((e.currentTarget.style.color = '#DC2626'))}
             >
               <LogOut size={15} />
             </button>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-text-muted)', padding: '0 4px' }}>
-            <button
-              onClick={resetData}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: 'var(--color-text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                fontSize: '11px',
-                transition: 'color 0.15s ease',
-              }}
-              onMouseEnter={(e) => ((e.target as HTMLElement).style.color = 'var(--color-error)')}
-              onMouseLeave={(e) => ((e.target as HTMLElement).style.color = 'var(--color-text-muted)')}
-            >
-              <RotateCcw size={12} />
-              <span>Reset Data</span>
-            </button>
-
-            <button
-              onClick={logout}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#DC2626',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                fontSize: '11px',
-                fontWeight: 600,
-                transition: 'opacity 0.15s ease',
-              }}
-              title="Keluar dari sesi Admin"
-            >
-              <LogOut size={12} />
-              <span>Keluar</span>
-            </button>
-
-            <span>v1.0.4 Web</span>
           </div>
         </div>
       </aside>

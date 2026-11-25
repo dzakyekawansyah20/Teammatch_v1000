@@ -7,7 +7,6 @@ import type {
   CompetitionItem,
   SawWeights,
   ActivityLog,
-  SawRankResult,
   ToastItem,
 } from '../types';
 
@@ -231,7 +230,6 @@ interface AdminContextType {
   projects: ProjectItem[];
   students: StudentProfile[];
   competitions: CompetitionItem[];
-  sawWeights: SawWeights;
   activityLogs: ActivityLog[];
   toasts: ToastItem[];
 
@@ -246,9 +244,6 @@ interface AdminContextType {
   addCompetition: (comp: Omit<CompetitionItem, 'id' | 'registeredTeams' | 'registeredTeamsList'>) => void;
   updateCompetition: (id: string, updated: Partial<CompetitionItem>) => void;
   deleteCompetition: (id: string) => void;
-
-  saveSawWeights: (weights: SawWeights) => void;
-  calculateSawRanking: (projectId: string, customWeights?: SawWeights | null) => SawRankResult[];
 
   simulateSiakadSync: () => void;
   resetData: () => void;
@@ -295,7 +290,6 @@ const STORAGE_KEYS = {
   PROJECTS: 'tm_admin_projects_v3',
   STUDENTS: 'tm_admin_students_v3',
   COMPETITIONS: 'tm_admin_competitions_v3',
-  SAW_WEIGHTS: 'tm_admin_saw_weights_v3',
   ACTIVITY_LOGS: 'tm_admin_activity_logs_v3',
 };
 
@@ -834,11 +828,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return saved ? JSON.parse(saved) : DEFAULT_COMPETITIONS;
   });
 
-  const [sawWeights, setSawWeights] = useState<SawWeights>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.SAW_WEIGHTS);
-    return saved ? JSON.parse(saved) : DEFAULT_SAW_WEIGHTS;
-  });
-
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.ACTIVITY_LOGS);
     return saved ? JSON.parse(saved) : DEFAULT_ACTIVITY_LOGS;
@@ -853,10 +842,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.COMPETITIONS, JSON.stringify(competitions));
   }, [competitions]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.SAW_WEIGHTS, JSON.stringify(sawWeights));
-  }, [sawWeights]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.ACTIVITY_LOGS, JSON.stringify(activityLogs));
@@ -1034,95 +1019,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Kompetisi berhasil dihapus dari katalog', 'warning');
   };
 
-  const saveSawWeights = (newWeights: SawWeights) => {
-    setSawWeights(newWeights);
-    addLog('Bobot SPK SAW Diperbarui', 'Konfigurasi 6 kriteria algoritma pencocokan disimpan', 'info');
-    showToast('Konfigurasi bobot SAW berhasil disimpan!', 'success');
-  };
-
-  // Exact SAW Calculation Engine replicate
-  const calculateSawRanking = (projectId: string, customWeights: SawWeights | null = null): SawRankResult[] => {
-    const weights = customWeights || sawWeights;
-    const targetProject = projects.find((p) => p.id === projectId) || projects[0];
-    if (!targetProject) return [];
-
-    // 1. Build Decision Matrix for Candidates
-    const candidates = students.map((student) => {
-      // C1: Skill Match (0 - 1)
-      const matchedSkills = student.skills.filter((s) => targetProject.requiredSkills.includes(s)).length;
-      const c1 = targetProject.requiredSkills.length > 0 ? matchedSkills / targetProject.requiredSkills.length : 0.5;
-
-      // C2: Interest Match (0 - 1)
-      const c2 = student.interests.some(
-        (i) =>
-          i.toLowerCase().includes(targetProject.category.toLowerCase()) ||
-          targetProject.category.toLowerCase().includes(i.toLowerCase())
-      )
-        ? 1.0
-        : 0.4;
-
-      // C3: Study Program Match (0 - 1)
-      const c3 = student.prodi === targetProject.prodi ? 1.0 : 0.7;
-
-      // C4: Availability (0 - 1)
-      const c4 = student.statusTeam === 'Belum Ada Tim' ? 1.0 : student.availability === 'Tersedia' ? 0.6 : 0.2;
-
-      // C5: Experience / Portfolio Verification
-      let c5Bonus = 0;
-      if (student.portfolioVerificationStatus === 'verified') c5Bonus = 0.35;
-      else if (student.portfolioVerificationStatus === 'pending') c5Bonus = 0.15;
-      const c5 = Math.min(1.0, (Math.min(student.projectCount, 5) / 5) * 0.7 + c5Bonus);
-
-      // C6: GPA (Normalized to 4.0)
-      const c6 = student.gpa / 4.0;
-
-      return {
-        student,
-        raw: { c1, c2, c3, c4, c5, c6 },
-      };
-    });
-
-    // 2. Normalization Step (All 6 are Benefit Criteria: r_ij = x_ij / max(x_j))
-    const maxVals = {
-      c1: Math.max(...candidates.map((c) => c.raw.c1), 0.01),
-      c2: Math.max(...candidates.map((c) => c.raw.c2), 0.01),
-      c3: Math.max(...candidates.map((c) => c.raw.c3), 0.01),
-      c4: Math.max(...candidates.map((c) => c.raw.c4), 0.01),
-      c5: Math.max(...candidates.map((c) => c.raw.c5), 0.01),
-      c6: Math.max(...candidates.map((c) => c.raw.c6), 0.01),
-    };
-
-    // 3. Weight Multiplication & Ranking (V_i = sum(w_j * r_ij))
-    const rankedResults: SawRankResult[] = candidates.map((item) => {
-      const r = {
-        c1: item.raw.c1 / maxVals.c1,
-        c2: item.raw.c2 / maxVals.c2,
-        c3: item.raw.c3 / maxVals.c3,
-        c4: item.raw.c4 / maxVals.c4,
-        c5: item.raw.c5 / maxVals.c5,
-        c6: item.raw.c6 / maxVals.c6,
-      };
-
-      const finalScore =
-        r.c1 * weights.skill_match +
-        r.c2 * weights.interest_match +
-        r.c3 * weights.study_program_match +
-        r.c4 * weights.availability +
-        r.c5 * weights.experience +
-        r.c6 * weights.gpa;
-
-      return {
-        student: item.student,
-        normalized: r,
-        score: Math.round(finalScore * 1000) / 1000,
-        scorePercent: Math.round(finalScore * 100),
-      };
-    });
-
-    rankedResults.sort((a, b) => b.score - a.score);
-    return rankedResults;
-  };
-
   const simulateSiakadSync = () => {
     showToast('Menghubungkan ke API SIAKAD Kampus...', 'info');
     setTimeout(() => {
@@ -1135,13 +1031,11 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.removeItem(STORAGE_KEYS.PROJECTS);
 
     localStorage.removeItem(STORAGE_KEYS.COMPETITIONS);
-    localStorage.removeItem(STORAGE_KEYS.SAW_WEIGHTS);
     localStorage.removeItem(STORAGE_KEYS.ACTIVITY_LOGS);
 
     setProjects(DEFAULT_PROJECTS);
 
     setCompetitions(DEFAULT_COMPETITIONS);
-    setSawWeights(DEFAULT_SAW_WEIGHTS);
     setActivityLogs(DEFAULT_ACTIVITY_LOGS);
 
     showToast('Seluruh data mock berhasil di-reset ke nilai default!', 'info');
@@ -1313,7 +1207,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         projects,
         students,
         competitions,
-        sawWeights,
         activityLogs,
         toasts,
         showToast,
@@ -1324,8 +1217,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addCompetition,
         updateCompetition,
         deleteCompetition,
-        saveSawWeights,
-        calculateSawRanking,
         simulateSiakadSync,
         resetData,
         exportCsvReport,

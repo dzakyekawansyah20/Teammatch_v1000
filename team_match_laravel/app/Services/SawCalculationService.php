@@ -136,6 +136,26 @@ class SawCalculationService
         };
     }
 
+    /**
+     * Menghitung nilai mentah (x_ij) kriteria Portofolio berdasarkan jumlah portofolio (aturan tangga).
+     * Skala diseragamkan 0.00 - 1.00 sesuai kriteria SAW lainnya.
+     * Asumsi: 5 atau lebih portofolio bernilai 1.00. Jumlah negatif atau null dianggap 0.00.
+     */
+    public static function portfolioScore(?int $count): float
+    {
+        if ($count === null || $count <= 0) {
+            return 0.0;
+        }
+        if ($count <= 2) {
+            return 0.60;
+        }
+        if ($count <= 4) {
+            return 0.80;
+        }
+
+        return 1.00;
+    }
+
     public static function computeRawScores(Student $candidate, Project $project): array
     {
         // 1. C1: Skill Match
@@ -175,45 +195,13 @@ class SawCalculationService
             default => 0.5,
         };
 
-        // 4. C4: Portofolio (Experience)
-        // Aturan Kriteria Portofolio:
-        // - Belum diverifikasi / Menunggu verifikasi: Nilai = 25 (0.25)
-        // - Disetujui / Terverifikasi: Nilai = 100 (1.00)
-        // - Direvisi: Nilai = 0 (0.00)
-        // - Tidak ada portofolio / kosong: Nilai = 0 (0.00)
+        // 4. C4: Portofolio (Experience) — aturan tangga berdasarkan jumlah seluruh portofolio
         $portfolioItems = $candidate->portfolio_items ?? [];
-        $experienceScore = 0.0;
-        if (!empty($portfolioItems)) {
-            $hasVerified = false;
-            $hasPending = false;
-            $allRevision = true;
-
-            foreach ($portfolioItems as $item) {
-                $status = strtolower(trim((string) ($item['verification_status'] ?? $item['status'] ?? '')));
-                if (in_array($status, ['verified', 'terverifikasi', 'disetujui'])) {
-                    $hasVerified = true;
-                    $allRevision = false;
-                    break;
-                }
-                if (in_array($status, ['pending', 'menunggu', 'belum diverifikasi'])) {
-                    $hasPending = true;
-                    $allRevision = false;
-                }
-                if (!in_array($status, ['revision', 'revisi', 'ditolak'])) {
-                    $allRevision = false;
-                }
-            }
-
-            if ($hasVerified) {
-                $experienceScore = 1.0; // Nilai 100
-            } elseif ($hasPending) {
-                $experienceScore = 0.25; // Nilai 25
-            } elseif ($allRevision) {
-                $experienceScore = 0.0; // Nilai 0
-            } else {
-                $experienceScore = 0.25;
-            }
+        if (is_string($portfolioItems)) {
+            $portfolioItems = json_decode($portfolioItems, true) ?: [];
         }
+        $portfolioCount = is_array($portfolioItems) ? count($portfolioItems) : 0;
+        $experienceScore = self::portfolioScore($portfolioCount);
 
         // 5. C5: IPK (GPA)
         $gpaScore = min(1.0, max(0.0, ((float) ($candidate->gpa ?? 0.0)) / 4.0));

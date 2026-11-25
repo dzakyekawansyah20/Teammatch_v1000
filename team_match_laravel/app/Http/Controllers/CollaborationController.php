@@ -661,7 +661,7 @@ class CollaborationController extends Controller
         $ranked = SawCalculationService::rankCandidates($candidates, $project, $weights);
 
         // 5. Paginasi / limit opsional
-        $limit = max(1, min(50, (int) $request->query('limit', 20)));
+        $limit = max(1, min(100, (int) $request->query('limit', 20)));
         $page = max(1, (int) $request->query('page', 1));
         $totalCandidates = count($ranked);
         $offset = ($page - 1) * $limit;

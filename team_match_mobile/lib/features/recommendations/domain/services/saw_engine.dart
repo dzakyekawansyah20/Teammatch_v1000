@@ -133,6 +133,22 @@ class SawEngine {
     return (sum - 1.0).abs() < 0.0001;
   }
 
+  /// Menghitung nilai mentah (x_ij) kriteria Portofolio berdasarkan jumlah portofolio (aturan tangga).
+  /// Skala diseragamkan 0.00 - 1.00 sesuai kriteria SAW lainnya.
+  /// Asumsi: 5 atau lebih portofolio bernilai 1.00. Jumlah negatif atau null dianggap 0.00.
+  static double portfolioScore(int? count) {
+    if (count == null || count <= 0) {
+      return 0.0;
+    }
+    if (count <= 2) {
+      return 0.60;
+    }
+    if (count <= 4) {
+      return 0.80;
+    }
+    return 1.00;
+  }
+
   /// Menghitung nilai mentah (x_ij) untuk setiap kandidat terhadap kriteria proyek
   static Map<String, double> computeRawScores(
     StudentProfile candidate,
@@ -180,42 +196,11 @@ class SawEngine {
         availabilityScore = 0.5;
     }
 
-    // 5. C5: Portofolio (Aturan Verifikasi: 25 belum diverifikasi, 100 terverifikasi, 0 direvisi)
-    double portfolioScore = 0.0;
-    final items = candidate.portfolioItems;
-    final statusNorm = candidate.portfolioVerificationStatus.toLowerCase().trim();
-
-    final hasVerified = statusNorm == 'verified' ||
-        statusNorm == 'terverifikasi' ||
-        items.any((it) {
-          final st = it.verificationStatus.toLowerCase().trim();
-          return st == 'verified' || st == 'terverifikasi';
-        });
-
-    final hasPending = statusNorm == 'pending' ||
-        statusNorm == 'menunggu' ||
-        items.any((it) {
-          final st = it.verificationStatus.toLowerCase().trim();
-          return st == 'pending' || st == 'menunggu';
-        });
-
-    final allRevision = items.isNotEmpty &&
-        items.every((it) {
-          final st = it.verificationStatus.toLowerCase().trim();
-          return st == 'revision' || st == 'revisi';
-        });
-
-    if (hasVerified) {
-      portfolioScore = 1.0; // 100 (Disetujui / Terverifikasi)
-    } else if (hasPending || candidate.portfolioLinks.isNotEmpty) {
-      portfolioScore = 0.25; // 25 (Belum diverifikasi / Menunggu verifikasi)
-    } else if (allRevision || statusNorm == 'revision' || statusNorm == 'revisi') {
-      portfolioScore = 0.0; // 0 (Direvisi)
-    } else if (items.isNotEmpty) {
-      portfolioScore = 0.25; // 25 (Item terunggah belum diverifikasi)
-    } else {
-      portfolioScore = 0.0; // Belum ada portofolio
-    }
+    // 5. C5: Portofolio (aturan tangga berdasarkan jumlah seluruh portofolio)
+    final portfolioCount = candidate.portfolioItems.isNotEmpty
+        ? candidate.portfolioItems.length
+        : candidate.portfolioLinks.length;
+    final experienceScore = portfolioScore(portfolioCount);
 
     // 6. C6: Indeks Prestasi Kumulatif (IPK) skala 4.00
     final gpaScore = math.min(1.0, math.max(0.0, candidate.gpa / 4.0));
@@ -224,7 +209,7 @@ class SawEngine {
       'skill_match': skillScore,
       'study_program_match': programScore,
       'availability': availabilityScore,
-      'experience': portfolioScore,
+      'experience': experienceScore,
       'gpa': gpaScore,
     };
   }

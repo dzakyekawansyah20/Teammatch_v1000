@@ -104,30 +104,6 @@
             </div>
         </div>
 
-        <!-- Notice Banner: Transparansi Rumus SPK SAW -->
-        <div
-            style="background-color: var(--color-primary-pale); border: 1px solid var(--color-primary-light); border-radius: 16px; padding: 16px 20px; margin-bottom: 24px; display: flex; gap: 14px;"
-        >
-            <div style="width: 36px; height: 36px; border-radius: 50%; background-color: #DBEAFE; color: var(--color-primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <i data-lucide="info" style="width: 18px; height: 18px;"></i>
-            </div>
-            <div>
-                <h4 style="font-size: 14px; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 4px;">
-                    Transparansi Metode SPK Simple Additive Weighting (SAW)
-                </h4>
-                <p style="font-size: 12.5px; color: var(--color-text-secondary); line-height: 1.5; margin-bottom: 8px;">
-                    Perhitungan dilakukan secara objektif melalui 2 tahap: <strong>(1) Normalisasi Matriks Keputusan Benefit</strong> (r<sub>ij</sub> = x<sub>ij</sub> / max(x<sub>j</sub>)) dan <strong>(2) Pembobotan Nilai Preferensi</strong> (V<sub>i</sub> = ∑ w<sub>j</sub> × r<sub>ij</sub>) pada 5 kriteria resmi: Skill, Program Studi, Ketersediaan Waktu, Portofolio, dan IPK.
-                </p>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; font-weight: 600;">
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Skill: {{ round(($customSawWeights['skill_match'] ?? 0.30) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Prodi: {{ round(($customSawWeights['study_program_match'] ?? 0.25) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Waktu: {{ round(($customSawWeights['availability'] ?? 0.15) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Portofolio: {{ round(($customSawWeights['experience'] ?? 0.25) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">IPK: {{ round(($customSawWeights['gpa'] ?? 0.05) * 100) }}%</span>
-                </div>
-            </div>
-        </div>
-
         <!-- Recommendations Feed -->
         @if(empty($recommendations))
             <div class="tm-card" style="padding: 40px; text-align: center; background-color: #FFFFFF; border-radius: 16px;">
