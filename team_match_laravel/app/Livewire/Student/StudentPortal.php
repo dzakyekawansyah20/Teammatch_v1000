@@ -15,7 +15,9 @@ use App\Models\Message;
 use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\StudentBookmark;
+use App\Jobs\SendInvitationNotificationJob;
 use App\Services\SawCalculationService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\File;
@@ -500,7 +502,15 @@ class StudentPortal extends Component
             'status' => 'menunggu',
         ]);
 
+        Cache::increment("saw_project_ver_{$project->id}");
+
         $invitedStudent = Student::find($this->inviteCandidateTargetId);
+        SendInvitationNotificationJob::dispatch(
+            (int) $this->inviteCandidateTargetId,
+            (string) $project->title,
+            (string) (auth()->user()?->nama ?? 'Ketua Tim'),
+            (string) $this->inviteRoleOffered
+        );
         $this->showToast("Undangan kolaborasi berhasil dikirimkan ke {$invitedStudent?->name}!");
         $this->inviteCandidateTargetId = null;
         $this->closeAllModals();
@@ -583,6 +593,7 @@ class StudentPortal extends Component
             $proj = Project::find($this->sawProjectId);
             if ($proj && (int) $proj->pembuat_id === (int) auth()->id()) {
                 $proj->update(['preset_rekomendasi' => $normalized]);
+                Cache::increment("saw_project_ver_{$proj->id}");
             }
         }
 
@@ -1192,7 +1203,11 @@ class StudentPortal extends Component
             ? Student::with(['user', 'profile'])->find($studentId)
             : null;
         $allStudents = Student::with(['user', 'profile'])->get();
-        $projects = Project::with(['owner.student', 'category', 'team', 'memberCriteria', 'projectCriteria.criterion'])->get();
+        $projects = Project::with(['owner.student', 'category', 'team', 'memberCriteria', 'projectCriteria.criterion'])
+            ->withCount([
+                'joinRequests as filled_slots_count' => fn ($q) => $q->whereIn('status', ['diterima', 'accepted']),
+            ])
+            ->get();
 
         $discoveryProjects = $projects->filter(function (Project $project) {
             if ($this->selectedCategory !== 'Semua' && $project->category !== $this->selectedCategory) {
@@ -1287,7 +1302,31 @@ class StudentPortal extends Component
                 ? $this->customSawWeights
                 : SawCalculationService::getPresetWeights($sawProject->preset_rekomendasi ?? 'Standar Berimbang');
 
-            $recommendations = SawCalculationService::rankCandidates($candidates, $sawProject, $activeWeights);
+            $sawVer = (int) Cache::get("saw_project_ver_{$sawProject->id}", 1);
+            $cacheKey = 'saw_rank_' . $sawProject->id . '_v' . $sawVer . '_' . md5(json_encode([$excludedIds, $activeWeights]));
+
+            $cachedRows = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($candidates, $sawProject, $activeWeights) {
+                $ranked = SawCalculationService::rankCandidates($candidates, $sawProject, $activeWeights);
+                return array_map(fn (array $row) => [
+                    'student_id' => (int) $row['student']->id,
+                    'score' => $row['score'],
+                    'matchPercentage' => $row['matchPercentage'],
+                    'criterionContributions' => $row['criterionContributions'],
+                    'rawValues' => $row['rawValues'],
+                    'normalizedValues' => $row['normalizedValues'],
+                    'matchedSkills' => $row['matchedSkills'],
+                ], $ranked);
+            });
+
+            $studentMap = $candidates->keyBy('id');
+            $recommendations = [];
+            foreach ($cachedRows as $row) {
+                $stuObj = $studentMap->get($row['student_id']);
+                if ($stuObj) {
+                    $row['student'] = $stuObj;
+                    $recommendations[] = $row;
+                }
+            }
 
             if ($this->breakdownCandidateId) {
                 $breakdownData = collect($recommendations)->first(
@@ -1296,38 +1335,52 @@ class StudentPortal extends Component
             }
         }
 
-        $rankedProjects = $currentStudent
+        $rankedProjects = ($currentStudent && in_array($this->activeTab, ['home', 'discovery'], true))
             ? collect(SawCalculationService::rankProjectsForStudent($currentStudent, $discoveryProjects))->pluck('project')
             : $discoveryProjects;
 
-        $incomingJoinRequests = $studentId
-            ? JoinRequest::with(['project', 'student.user', 'student.profile'])
+        $needsRequestLists = in_array($this->activeTab, ['home', 'join-requests', 'invitations'], true);
+        if ($needsRequestLists && $studentId) {
+            $incomingJoinRequests = JoinRequest::with(['project', 'student.user', 'student.profile'])
                 ->whereIn('proyek_id', $myInitiated->pluck('id'))
                 ->where('jenis_pengajuan', '!=', 'undangan')
                 ->orderByDesc('tanggal')
-                ->get()
-            : collect();
-        $outgoingJoinRequests = $studentId
-            ? JoinRequest::with(['project', 'student.user', 'student.profile'])
+                ->get();
+            $outgoingJoinRequests = JoinRequest::with(['project', 'student.user', 'student.profile'])
                 ->where('user_id', $studentId)
                 ->where('jenis_pengajuan', '!=', 'undangan')
                 ->orderByDesc('tanggal')
-                ->get()
-            : collect();
-        $incomingInvitations = $studentId
-            ? JoinRequest::with('project')
+                ->get();
+            $incomingInvitations = JoinRequest::with('project')
                 ->where('user_id', $studentId)
                 ->where('jenis_pengajuan', 'undangan')
                 ->orderByDesc('tanggal')
-                ->get()
-            : collect();
-        $sentInvitations = $studentId
-            ? JoinRequest::with('project')
+                ->get();
+            $sentInvitations = JoinRequest::with('project')
                 ->whereIn('proyek_id', $myInitiated->pluck('id'))
                 ->where('jenis_pengajuan', 'undangan')
                 ->orderByDesc('tanggal')
-                ->get()
-            : collect();
+                ->get();
+            $pendingInvitationCount = $incomingInvitations->where('status', 'pending')->count();
+            $incomingJoinRequestCount = $incomingJoinRequests->where('status', 'pending')->count();
+        } else {
+            $incomingJoinRequests = collect();
+            $outgoingJoinRequests = collect();
+            $incomingInvitations = collect();
+            $sentInvitations = collect();
+            $pendingInvitationCount = $studentId
+                ? JoinRequest::where('user_id', $studentId)
+                    ->where('jenis_pengajuan', 'undangan')
+                    ->whereIn('status', ['menunggu', 'pending'])
+                    ->count()
+                : 0;
+            $incomingJoinRequestCount = ($studentId && $myInitiated->isNotEmpty())
+                ? JoinRequest::whereIn('proyek_id', $myInitiated->pluck('id'))
+                    ->where('jenis_pengajuan', '!=', 'undangan')
+                    ->whereIn('status', ['menunggu', 'pending'])
+                    ->count()
+                : 0;
+        }
 
         $bookmarkedProjectIds = [];
         if ($studentId) {
@@ -1351,74 +1404,78 @@ class StudentPortal extends Component
         $reminderCompIds = [];
         $bookmarkedProjects = $projects->whereIn('id', $bookmarkedProjectIds)->values();
 
-        $chatPartners = $allStudents
-            ->reject(fn (Student $student) => $studentId !== null && $student->id === (int) $studentId)
-            ->map(function (Student $student) use ($studentId) {
-                $lastMessage = $studentId
-                    ? Message::where(function ($query) use ($student, $studentId) {
-                        $query->where('pengirim_id', (int) $studentId)->where('penerima_id', (int) $student->id);
-                    })->orWhere(function ($query) use ($student, $studentId) {
-                        $query->where('pengirim_id', (int) $student->id)->where('penerima_id', (int) $studentId);
-                    })->orderByDesc('waktu')->first()
-                    : null;
+        $chatPartners = collect();
+        $activeChatPartner = null;
+        $currentChatMessages = collect();
 
-                $unreadCount = $studentId
-                    ? Message::where('pengirim_id', (int) $student->id)
-                        ->where('penerima_id', (int) $studentId)
-                        ->where('dibaca', false)
-                        ->count()
-                    : 0;
+        if ($this->activeTab === 'chat') {
+            $chatPartners = $allStudents
+                ->reject(fn (Student $student) => $studentId !== null && $student->id === (int) $studentId)
+                ->map(function (Student $student) use ($studentId) {
+                    $lastMessage = $studentId
+                        ? Message::where(function ($query) use ($student, $studentId) {
+                            $query->where('pengirim_id', (int) $studentId)->where('penerima_id', (int) $student->id);
+                        })->orWhere(function ($query) use ($student, $studentId) {
+                            $query->where('pengirim_id', (int) $student->id)->where('penerima_id', (int) $studentId);
+                        })->orderByDesc('waktu')->first()
+                        : null;
 
-                return [
-                    'student' => $student,
-                    'lastMessage' => $lastMessage,
-                    'unreadCount' => $unreadCount,
-                    'isPinned' => in_array((string) $student->id, array_map('strval', $this->pinnedChatUserIds), true),
-                ];
-            });
-        if ($this->chatSearchQuery !== '') {
-            $query = mb_strtolower($this->chatSearchQuery);
-            $chatPartners = $chatPartners->filter(fn (array $partner) =>
-                str_contains(mb_strtolower($partner['student']->name), $query)
-                || str_contains(mb_strtolower((string) $partner['student']->prodi), $query)
-            );
+                    $unreadCount = $studentId
+                        ? Message::where('pengirim_id', (int) $student->id)
+                            ->where('penerima_id', (int) $studentId)
+                            ->where('dibaca', false)
+                            ->count()
+                        : 0;
+
+                    return [
+                        'student' => $student,
+                        'lastMessage' => $lastMessage,
+                        'unreadCount' => $unreadCount,
+                        'isPinned' => in_array((string) $student->id, array_map('strval', $this->pinnedChatUserIds), true),
+                    ];
+                });
+            if ($this->chatSearchQuery !== '') {
+                $query = mb_strtolower($this->chatSearchQuery);
+                $chatPartners = $chatPartners->filter(fn (array $partner) =>
+                    str_contains(mb_strtolower($partner['student']->name), $query)
+                    || str_contains(mb_strtolower((string) $partner['student']->prodi), $query)
+                );
+            }
+            if ($this->chatFilter === 'pinned') {
+                $chatPartners = $chatPartners->where('isPinned', true);
+            } elseif ($this->chatFilter === 'unread') {
+                $chatPartners = $chatPartners->where('unreadCount', '>', 0);
+            } elseif ($this->chatFilter === 'all') {
+                $chatPartners = $chatPartners->filter(fn (array $partner) =>
+                    $partner['lastMessage'] !== null
+                    || ($this->activeChatPartnerId && (string) $partner['student']->id === (string) $this->activeChatPartnerId)
+                );
+            }
+            $chatPartners = $chatPartners->sortByDesc(fn (array $partner) =>
+                ($partner['isPinned'] ? 10000000000 : 0)
+                + ($partner['lastMessage']?->waktu ? \Carbon\Carbon::parse($partner['lastMessage']->waktu)->timestamp : 0)
+            )->values();
+
+            $activeChatPartner = $this->activeChatPartnerId
+                ? $allStudents->firstWhere('id', (int) $this->activeChatPartnerId)
+                : null;
+
+            if ($activeChatPartner && $studentId) {
+                Message::where('pengirim_id', (int) $activeChatPartner->id)
+                    ->where('penerima_id', (int) $studentId)
+                    ->where('dibaca', false)
+                    ->update(['dibaca' => true]);
+            }
+
+            $currentChatMessages = $activeChatPartner && $studentId
+                ? Message::where(function ($query) use ($activeChatPartner, $studentId) {
+                    $query->where('pengirim_id', (int) $studentId)->where('penerima_id', (int) $activeChatPartner->id);
+                })->orWhere(function ($query) use ($activeChatPartner, $studentId) {
+                    $query->where('pengirim_id', (int) $activeChatPartner->id)->where('penerima_id', (int) $studentId);
+                })->orderBy('waktu')->get()
+                : collect();
         }
-        if ($this->chatFilter === 'pinned') {
-            $chatPartners = $chatPartners->where('isPinned', true);
-        } elseif ($this->chatFilter === 'unread') {
-            $chatPartners = $chatPartners->where('unreadCount', '>', 0);
-        } elseif ($this->chatFilter === 'all') {
-            $chatPartners = $chatPartners->filter(fn (array $partner) =>
-                $partner['lastMessage'] !== null
-                || ($this->activeChatPartnerId && (string) $partner['student']->id === (string) $this->activeChatPartnerId)
-            );
-        }
-        $chatPartners = $chatPartners->sortByDesc(fn (array $partner) =>
-            ($partner['isPinned'] ? 10000000000 : 0)
-            + ($partner['lastMessage']?->waktu ? \Carbon\Carbon::parse($partner['lastMessage']->waktu)->timestamp : 0)
-        )->values();
 
-        $activeChatPartner = $this->activeChatPartnerId
-            ? $allStudents->firstWhere('id', (int) $this->activeChatPartnerId)
-            : null;
-
-        if ($activeChatPartner && $studentId) {
-            Message::where('pengirim_id', (int) $activeChatPartner->id)
-                ->where('penerima_id', (int) $studentId)
-                ->where('dibaca', false)
-                ->update(['dibaca' => true]);
-        }
-
-        $currentChatMessages = $activeChatPartner && $studentId
-            ? Message::where(function ($query) use ($activeChatPartner, $studentId) {
-                $query->where('pengirim_id', (int) $studentId)->where('penerima_id', (int) $activeChatPartner->id);
-            })->orWhere(function ($query) use ($activeChatPartner, $studentId) {
-                $query->where('pengirim_id', (int) $activeChatPartner->id)->where('penerima_id', (int) $studentId);
-            })->orderBy('waktu')->get()
-            : collect();
-
-        $pendingInvitationCount = $incomingInvitations->where('status', 'pending')->count();
-        $incomingJoinRequestCount = $incomingJoinRequests->where('status', 'pending')->count();
         $urgentCompCount = 0;
         $unreadMessageCount = 0;
         $notifications = $studentId

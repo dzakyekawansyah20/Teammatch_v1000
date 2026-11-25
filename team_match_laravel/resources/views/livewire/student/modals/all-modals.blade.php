@@ -483,7 +483,189 @@
 @endif
 
 <!-- ==========================================
-     4. INVITE CANDIDATE MODAL
+     4A. GLOBAL INVITE CANDIDATE MODAL (1 DOM Node, AJAX Submit)
+     ========================================== -->
+<div id="globalInviteModal" class="modal-overlay" style="display: none;" onclick="if(event.target === this) window.closeGlobalInviteModal();">
+    <div class="modal-content" style="max-width: 520px; padding: 26px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-border); padding-bottom: 14px; margin-bottom: 16px;">
+            <div>
+                <h3 style="font-size: 17px; font-weight: 800; color: var(--color-text-primary);">
+                    Kirim Undangan Kolaborasi Tim
+                </h3>
+                <p style="font-size: 12px; color: var(--color-text-secondary); margin-top: 2px;">
+                    Undang <strong id="globalInviteTargetName">Kandidat</strong> untuk bergabung ke proyek Anda.
+                </p>
+            </div>
+            <button type="button" onclick="window.closeGlobalInviteModal()" class="btn-icon" style="width: 32px; height: 32px;">
+                <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+            </button>
+        </div>
+
+        @if(isset($myInitiated) && $myInitiated->isEmpty())
+            <div style="padding: 20px; text-align: center; background: #FEF2F2; border-radius: 12px; color: #991B1B; font-size: 13px; margin-bottom: 16px;">
+                Anda belum memiliki proyek yang diinisiasi sendiri untuk mengundang anggota. Inisiasi proyek baru terlebih dahulu.
+            </div>
+            <div style="display: flex; justify-content: flex-end;">
+                <button type="button" onclick="window.closeGlobalInviteModal()" class="btn btn-sm btn-outline">Tutup</button>
+            </div>
+        @else
+            <div id="globalInviteFullWarning" style="display: none; background-color: #FEF3C7; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; color: #92400E; font-size: 12.5px; margin-bottom: 12px;">
+                <strong>Perhatian:</strong> Kuota tim untuk proyek ini sudah penuh. Anda tidak dapat mengirimkan undangan baru ke proyek ini.
+            </div>
+
+            <div id="globalInviteErrorBox" style="display: none; background-color: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 10px 14px; color: #991B1B; font-size: 12.5px; margin-bottom: 12px;"></div>
+
+            <form id="globalInviteForm" onsubmit="window.submitGlobalInvite(event)" style="display: flex; flex-direction: column; gap: 14px;">
+                <input type="hidden" id="globalInviteTargetId" value="" />
+
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Pilih Proyek:</label>
+                    <select id="globalInviteProjectId" onchange="window.syncGlobalInviteSlotState()" class="input-field" style="height: 40px; font-size: 13px;">
+                        @foreach(($myInitiated ?? collect()) as $proj)
+                            <option value="{{ $proj->id }}" data-remaining="{{ $proj->remaining_slots }}">
+                                {{ $proj->title }} ({{ $proj->remaining_slots > 0 ? "Sisa {$proj->remaining_slots} slot" : "Penuh" }})
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Peran / Role yang Ditawarkan:</label>
+                    <input type="text" id="globalInviteRole" value="Frontend Developer" required class="input-field" style="height: 40px;" placeholder="Contoh: Mobile Developer, UI/UX Designer..." />
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Pesan Undangan Personal:</label>
+                    <textarea id="globalInviteMessage" rows="3" class="textarea-field" placeholder="Ceritakan kenapa keahlian beliau sangat dibutuhkan di tim...">Halo! Portofolio dan keahlianmu sangat cocok dengan kriteria tim kami. Tertarik untuk bergabung?</textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+                    <button type="button" onclick="window.closeGlobalInviteModal()" class="btn btn-sm btn-outline">Batal</button>
+                    <button type="submit" id="globalInviteSubmitBtn" class="btn btn-sm btn-primary">
+                        <span>Kirim Undangan Sekarang</span>
+                    </button>
+                </div>
+            </form>
+        @endif
+    </div>
+</div>
+
+<div id="globalInviteToast" style="display: none; position: fixed; bottom: 24px; right: 24px; z-index: 2000; padding: 12px 18px; border-radius: 12px; background: #0F172A; color: #FFFFFF; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);"></div>
+
+<script>
+    window.syncGlobalInviteSlotState = function () {
+        const select = document.getElementById('globalInviteProjectId');
+        const warn = document.getElementById('globalInviteFullWarning');
+        const btn = document.getElementById('globalInviteSubmitBtn');
+        if (!select || !warn || !btn) return;
+        const opt = select.options[select.selectedIndex];
+        const remaining = opt ? parseInt(opt.getAttribute('data-remaining') || '0', 10) : 0;
+        const isFull = remaining <= 0;
+        warn.style.display = isFull ? 'block' : 'none';
+        btn.disabled = isFull;
+    };
+
+    window.openGlobalInviteModal = function (candidateId, candidateName) {
+        const modal = document.getElementById('globalInviteModal');
+        if (!modal) return;
+        const targetInput = document.getElementById('globalInviteTargetId');
+        const targetNameEl = document.getElementById('globalInviteTargetName');
+        const errBox = document.getElementById('globalInviteErrorBox');
+        const sawSelect = document.querySelector('select[wire\\:model\\.live="sawProjectId"]');
+        const projSelect = document.getElementById('globalInviteProjectId');
+
+        if (targetInput) targetInput.value = candidateId;
+        if (targetNameEl) targetNameEl.textContent = candidateName || 'Kandidat';
+        if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+        if (sawSelect && projSelect && sawSelect.value) {
+            projSelect.value = sawSelect.value;
+        }
+        window.syncGlobalInviteSlotState();
+        modal.style.display = 'flex';
+    };
+
+    window.closeGlobalInviteModal = function () {
+        const modal = document.getElementById('globalInviteModal');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.showGlobalInviteToast = function (msg, isError) {
+        const toast = document.getElementById('globalInviteToast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.style.background = isError ? '#991B1B' : '#0F172A';
+        toast.style.display = 'block';
+        clearTimeout(window._globalInviteToastTimer);
+        window._globalInviteToastTimer = setTimeout(() => {
+            toast.style.display = 'none';
+        }, 3500);
+    };
+
+    window.submitGlobalInvite = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('globalInviteSubmitBtn');
+        const errBox = document.getElementById('globalInviteErrorBox');
+        const targetId = document.getElementById('globalInviteTargetId')?.value;
+        const projectId = document.getElementById('globalInviteProjectId')?.value;
+        const roleOffered = document.getElementById('globalInviteRole')?.value || '';
+        const message = document.getElementById('globalInviteMessage')?.value || '';
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span>Mengirim...</span>';
+        if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+
+        try {
+            const resp = await fetch('{{ route('student.invite.store') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    target_student_id: targetId,
+                    project_id: projectId,
+                    role_offered: roleOffered,
+                    message: message,
+                }),
+            });
+
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (errBox) {
+                    errBox.textContent = data.message || 'Gagal mengirim undangan.';
+                    errBox.style.display = 'block';
+                }
+                return;
+            }
+
+            window.closeGlobalInviteModal();
+            window.showGlobalInviteToast(data.message || 'Undangan berhasil dikirim!', false);
+
+            const cardBtn = document.querySelector('[data-invite-btn="' + targetId + '"]');
+            if (cardBtn) {
+                cardBtn.disabled = true;
+                cardBtn.style.opacity = '0.65';
+                cardBtn.style.cursor = 'not-allowed';
+                cardBtn.innerHTML = '<span>Sudah Diundang</span>';
+            }
+        } catch (err) {
+            if (errBox) {
+                errBox.textContent = 'Terjadi gangguan jaringan saat mengirim undangan.';
+                errBox.style.display = 'block';
+            }
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    };
+</script>
+
+<!-- ==========================================
+     4. INVITE CANDIDATE MODAL (Livewire Fallback)
      ========================================== -->
 @if($inviteCandidateTargetId)
     @php

@@ -44,7 +44,9 @@ void main() {
       expect(find.text('Ingat saya'), findsOneWidget);
       expect(find.text('Lupa sandi?'), findsOneWidget);
       expect(find.text('Masuk Akun'), findsOneWidget);
-      expect(find.text('Daftar Baru'), findsOneWidget);
+      expect(find.text('Daftar Baru'), findsNothing);
+      expect(find.text('Belum punya akun? '), findsNothing);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
 
       // Submit empty form
       await tester.ensureVisible(find.text('Masuk Akun'));

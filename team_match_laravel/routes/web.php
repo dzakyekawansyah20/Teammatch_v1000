@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Livewire\Student\StudentPortal;
 use App\Livewire\Admin\AdminPortal;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\StudentInviteController;
 
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:5,1');
@@ -20,6 +21,10 @@ Route::get('/admin', AdminPortal::class)
     ->name('admin.portal');
 
 Route::middleware(['auth'])->group(function (): void {
+    Route::post('/student/invitations', [StudentInviteController::class, 'store'])
+        ->middleware('portal:student')
+        ->name('student.invite.store');
+
     Route::get('/dashboard', fn () => redirect()->route('admin.portal'))
         ->middleware('portal:admin')
         ->name('admin.dashboard');

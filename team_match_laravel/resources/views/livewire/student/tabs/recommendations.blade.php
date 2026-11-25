@@ -150,6 +150,7 @@
                         $stu = $rec['student'];
                     @endphp
                     <div
+                        wire:key="rec-card-{{ $stu->id }}"
                         class="tm-card tm-card-interactive tm-card-blue-stroke"
                         style="padding: 20px; background-color: #FFFFFF; border: {{ $isTop ? '2px solid var(--color-primary)' : '1.5px solid #BFDBFE' }}; box-shadow: {{ $isTop ? '0 8px 24px rgba(37, 99, 235, 0.12)' : 'var(--shadow-card)' }}; border-radius: 20px;"
                     >
@@ -161,6 +162,8 @@
                                 <img
                                     src="{{ $stu->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' }}"
                                     alt="{{ $stu->name }}"
+                                    loading="lazy"
+                                    decoding="async"
                                     style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-border);"
                                 />
                                 <div>
@@ -251,7 +254,8 @@
 
                             <button
                                 type="button"
-                                wire:click="openInviteCandidateModal('{{ $stu->id }}')"
+                                data-invite-btn="{{ $stu->id }}"
+                                onclick="window.openGlobalInviteModal('{{ $stu->id }}', '{{ addslashes($stu->name) }}')"
                                 class="btn btn-sm btn-primary"
                                 style="font-size: 12.5px;"
                             >

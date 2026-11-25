@@ -148,6 +148,10 @@ class Project extends Model
 
     public function getFilledSlotsAttribute(): int
     {
+        if (array_key_exists('filled_slots_count', $this->attributes)) {
+            return (int) $this->attributes['filled_slots_count'];
+        }
+
         if ($this->relationLoaded('joinRequests')) {
             return (int) $this->joinRequests->filter(fn ($r) => in_array($r->status, ['diterima', 'accepted']) || in_array($r->getRawOriginal('status'), ['diterima', 'accepted']))->count();
         }

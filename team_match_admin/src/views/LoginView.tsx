@@ -16,8 +16,8 @@ export const LoginView: React.FC = () => {
   const emailInputId = useId();
   const passwordInputId = useId();
 
-  const [email, setEmail] = useState('admin.pjbl@kampus.ac.id');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -399,7 +399,7 @@ export const LoginView: React.FC = () => {
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} autoComplete="off">
             {/* Email Field */}
             <div style={{ marginBottom: '16px' }}>
               <div
@@ -436,13 +436,14 @@ export const LoginView: React.FC = () => {
                 <input
                   id={emailInputId}
                   type="text"
+                  autoComplete="off"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     setErrorMsg(null);
                     setPortalNotice(null);
                   }}
-                  placeholder="admin.pjbl@kampus.ac.id atau nama@student.ac.id"
+                  placeholder="admin@kampus.ac.id"
                   style={{
                     width: '100%',
                     padding: '11px 12px 11px 38px',
@@ -506,12 +507,13 @@ export const LoginView: React.FC = () => {
                 <input
                   id={passwordInputId}
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     setErrorMsg(null);
                   }}
-                  placeholder="••••••••••••"
+                  placeholder="Masukkan password"
                   style={{
                     width: '100%',
                     padding: '11px 40px 11px 38px',

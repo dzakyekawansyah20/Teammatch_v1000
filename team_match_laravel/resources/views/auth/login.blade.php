@@ -303,8 +303,8 @@
                             id="email"
                             name="email"
                             type="text"
-                            value="{{ old('email', 'admin.pjbl@kampus.ac.id') }}"
-                            placeholder="admin.pjbl@kampus.ac.id atau nama@student.ac.id"
+                            value="{{ old('email', '') }}"
+                            placeholder="nama@student.ac.id"
                             autocomplete="username"
                             required
                             autofocus
@@ -328,8 +328,8 @@
                             id="password"
                             name="password"
                             type="password"
-                            value="admin123"
-                            placeholder="••••••••••••"
+                            value=""
+                            placeholder="Masukan password"
                             autocomplete="current-password"
                             required
                             class="form-input form-input-password"

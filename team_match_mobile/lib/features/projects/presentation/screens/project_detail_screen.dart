@@ -356,6 +356,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       (p) => p.id == widget.project.id,
       orElse: () => widget.project,
     );
+    final isMember =
+        currentStudentId != null &&
+        (latestProject.members.any((m) => m.studentId == currentStudentId) ||
+            projectProv.joinedProjects.any((p) => p.id == latestProject.id));
 
     return Container(
       decoration: AppColors.atmosphericDecoration,
@@ -505,7 +509,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               ),
           ],
         ),
-        bottomNavigationBar: isOwner
+        bottomNavigationBar: (isOwner || isMember)
             ? null
             : SafeArea(
                 child: Container(

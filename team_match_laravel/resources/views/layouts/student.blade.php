@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'TeamMatch - Portal Kolaborasi Mahasiswa PJBL' }}</title>
     
     <!-- Inter Font -->
@@ -23,20 +24,26 @@
 
     @livewireScripts
     <script>
+        let _lucideRaf = null;
         function refreshIcons() {
-            if (window.lucide) {
-                window.lucide.createIcons();
+            if (_lucideRaf) {
+                cancelAnimationFrame(_lucideRaf);
             }
+            _lucideRaf = requestAnimationFrame(() => {
+                _lucideRaf = null;
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            });
         }
         document.addEventListener('DOMContentLoaded', refreshIcons);
         document.addEventListener('livewire:navigated', refreshIcons);
         document.addEventListener('livewire:initialized', () => {
             refreshIcons();
-            Livewire.hook('morph.updated', () => {
-                refreshIcons();
-            });
-            Livewire.hook('commit', () => {
-                setTimeout(refreshIcons, 50);
+            Livewire.hook('commit', ({ succeed }) => {
+                succeed(() => {
+                    refreshIcons();
+                });
             });
         });
     </script>

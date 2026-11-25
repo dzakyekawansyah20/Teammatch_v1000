@@ -684,59 +684,31 @@ class _LoginScreenState extends State<LoginScreen> {
                                             ? null
                                             : _handleLogin,
                                         borderRadius: BorderRadius.circular(29),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 20.0,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              const SizedBox(width: 40), // penyeimbang ikon
-                                              const Text(
-                                                'Masuk Akun',
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 17,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Colors.white,
-                                                  letterSpacing: -0.2,
+                                        child: Center(
+                                          child: authProvider.isLoading
+                                              ? const SizedBox(
+                                                  width: 22,
+                                                  height: 22,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2.4,
+                                                    valueColor:
+                                                        AlwaysStoppedAnimation<
+                                                            Color>(
+                                                      Colors.white,
+                                                    ),
+                                                  ),
+                                                )
+                                              : const Text(
+                                                  'Masuk Akun',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 17,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Colors.white,
+                                                    letterSpacing: -0.2,
+                                                  ),
                                                 ),
-                                              ),
-                                              // Lingkaran 40dp putih 20% dengan ikon panah / spinner
-                                              Container(
-                                                width: 40,
-                                                height: 40,
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.20),
-                                                ),
-                                                child: Center(
-                                                  child: authProvider.isLoading
-                                                      ? const SizedBox(
-                                                          width: 18,
-                                                          height: 18,
-                                                          child:
-                                                              CircularProgressIndicator(
-                                                            strokeWidth: 2.2,
-                                                            valueColor:
-                                                                AlwaysStoppedAnimation<
-                                                                    Color>(
-                                                              Colors.white,
-                                                            ),
-                                                          ),
-                                                        )
-                                                      : const Icon(
-                                                          Icons
-                                                              .arrow_forward_rounded,
-                                                          size: 20,
-                                                          color: Colors.white,
-                                                        ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
                                         ),
                                       ),
                                     ),
@@ -744,52 +716,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 20),
 
-                            // 9. Link "Belum punya akun? Daftar Baru"
-                            InkWell(
-                              onTap: () {
-                                Navigator.of(context)
-                                    .pushNamed(AppRoutes.register);
-                              },
-                              borderRadius: BorderRadius.circular(8),
-                              child: Container(
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                ),
-                                alignment: Alignment.center,
-                                child: const FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        'Belum punya akun? ',
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w400,
-                                          color: Color(0xFF64748B),
-                                        ),
-                                      ),
-                                      Text(
-                                        'Daftar Baru',
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF2563EB),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // 10. Tagline kecil di bagian bawah layar
+                            // 9. Tagline kecil di bagian bawah layar
                             const Text(
                               'satu pintu masuk cerdas untuk mahasiswa',
                               textAlign: TextAlign.center,
