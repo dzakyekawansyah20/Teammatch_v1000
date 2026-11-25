@@ -1,4 +1,18 @@
-<div>
+@php
+    $hasOpenModal = $isProjectFormOpen
+        || $isEditProfileModalOpen
+        || $breakdownCandidateId
+        || $selectedProjectId
+        || $selectedCandidateId
+        || $selectedCompetitionId
+        || $selectedCertificateItem
+        || $declineInvModalId
+        || $rejectJoinReqModalId
+        || $cancelJoinReqModalId
+        || $cancelInvModalId
+        || $inviteCandidateTargetId;
+@endphp
+<div @if(!$hasOpenModal) wire:poll.10s.visible @endif>
 @if($currentStudent)
 <div class="app-layout">
     <!-- Student Sidebar Navigation -->

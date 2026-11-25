@@ -1,12 +1,44 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useAdmin } from '../context/AdminContext';
-import { RefreshCw, Check, Award, Clock, AlertTriangle } from 'lucide-react';
+import { RefreshCw, Check, Award, Clock, AlertTriangle, Download } from 'lucide-react';
+
+const MONTH_OPTIONS = [
+  { value: '01', label: 'Januari' },
+  { value: '02', label: 'Februari' },
+  { value: '03', label: 'Maret' },
+  { value: '04', label: 'April' },
+  { value: '05', label: 'Mei' },
+  { value: '06', label: 'Juni' },
+  { value: '07', label: 'Juli' },
+  { value: '08', label: 'Agustus' },
+  { value: '09', label: 'September' },
+  { value: '10', label: 'Oktober' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'Desember' },
+];
 
 export const StudentsView: React.FC = () => {
-  const { students, globalSearch, simulateSiakadSync, openStudentDetailModal, openPortfolioReviewModal } = useAdmin();
+  const { students, globalSearch, simulateSiakadSync, exportStudentsCsv, openStudentDetailModal, openPortfolioReviewModal, showToast } = useAdmin();
 
   const [prodiFilter, setProdiFilter] = useState('all');
   const [verificationFilter, setVerificationFilter] = useState<'all' | 'pending' | 'verified' | 'revision'>('all');
+  const [exportMode, setExportMode] = useState<'all' | 'year' | 'month'>('all');
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<string>(
+    String(new Date().getMonth() + 1).padStart(2, '0')
+  );
+
+  const availableYears = useMemo(() => {
+    const years = new Set<number>([new Date().getFullYear()]);
+    students.forEach((s) => {
+      if (s.cohort) years.add(s.cohort);
+      (s.portfolioItems || []).forEach((item) => {
+        const d = item.verifiedAt || item.date;
+        if (d && /^\d{4}/.test(d)) years.add(Number(d.slice(0, 4)));
+      });
+    });
+    return Array.from(years).sort((a, b) => b - a);
+  }, [students]);
 
   const pendingCount = students.filter((s) => s.portfolioVerificationStatus === 'pending').length;
   const verifiedCount = students.filter((s) => s.portfolioVerificationStatus === 'verified').length;
@@ -25,8 +57,43 @@ export const StudentsView: React.FC = () => {
       s.prodi.toLowerCase().includes(q) ||
       s.skills.some((sk) => sk.toLowerCase().includes(q));
 
-    return matchProdi && matchVerification && matchSearch;
+    const matchPeriod = (() => {
+      if (exportMode === 'all') return true;
+      const yearStr = String(selectedYear);
+      const monthPrefix = `${yearStr}-${selectedMonth}`;
+      const portfolioDates = (s.portfolioItems || [])
+        .map((p) => p.verifiedAt || p.date || '')
+        .filter(Boolean);
+
+      if (exportMode === 'year') {
+        return (
+          s.cohort === selectedYear ||
+          portfolioDates.some((d) => d.startsWith(yearStr))
+        );
+      }
+
+      // Per Bulan: cocokkan berdasarkan tanggal portofolio/verifikasi bulan tersebut,
+      // atau jika belum memiliki tanggal portofolio, cocokkan angkatan tahun yang sama
+      if (portfolioDates.length > 0) {
+        return portfolioDates.some((d) => d.startsWith(monthPrefix));
+      }
+      return s.cohort === selectedYear;
+    })();
+
+    return matchProdi && matchVerification && matchSearch && matchPeriod;
   });
+
+  const handleExportCsv = () => {
+    if (filteredStudents.length === 0) {
+      showToast('Tidak ada data mahasiswa yang sesuai dengan filter periode.', 'error');
+      return;
+    }
+    exportStudentsCsv(filteredStudents, {
+      mode: exportMode,
+      year: selectedYear,
+      month: selectedMonth,
+    });
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -41,10 +108,10 @@ export const StudentsView: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <select
             className="input-field"
-            style={{ width: 'auto', minWidth: '190px', height: '38px', fontSize: '12.5px' }}
+            style={{ width: 'auto', minWidth: '170px', height: '38px', fontSize: '12.5px' }}
             value={prodiFilter}
             onChange={(e) => setProdiFilter(e.target.value)}
           >
@@ -55,6 +122,60 @@ export const StudentsView: React.FC = () => {
             <option value="Desain Komunikasi Visual">Desain Komunikasi Visual</option>
             <option value="Teknik Elektronika">Teknik Elektronika</option>
           </select>
+
+          <select
+            className="input-field"
+            style={{ width: 'auto', minWidth: '130px', height: '38px', fontSize: '12.5px' }}
+            value={exportMode}
+            onChange={(e) => setExportMode(e.target.value as 'all' | 'year' | 'month')}
+            aria-label="Filter Periode Ekspor"
+          >
+            <option value="all">Semua Periode</option>
+            <option value="year">Per Tahun</option>
+            <option value="month">Per Bulan</option>
+          </select>
+
+          {(exportMode === 'year' || exportMode === 'month') && (
+            <select
+              className="input-field"
+              style={{ width: 'auto', minWidth: '95px', height: '38px', fontSize: '12.5px' }}
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              aria-label="Pilih Tahun"
+            >
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {exportMode === 'month' && (
+            <select
+              className="input-field"
+              style={{ width: 'auto', minWidth: '125px', height: '38px', fontSize: '12.5px' }}
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="Pilih Bulan"
+            >
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="btn btn-success btn-sm"
+            style={{ height: '38px' }}
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
+          </button>
 
           <button
             onClick={simulateSiakadSync}

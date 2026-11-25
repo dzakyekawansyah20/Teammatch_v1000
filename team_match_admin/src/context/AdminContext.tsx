@@ -248,6 +248,10 @@ interface AdminContextType {
   simulateSiakadSync: () => void;
   resetData: () => void;
   exportCsvReport: () => void;
+  exportStudentsCsv: (
+    rows: StudentProfile[],
+    options: { mode: 'all' | 'year' | 'month'; year?: number; month?: string }
+  ) => void;
 
   verifyStudentPortfolio: (studentId: string, portfolioId: string) => void;
   requestStudentPortfolioRevision: (studentId: string, portfolioId: string, notes: string) => void;
@@ -1059,6 +1063,76 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Laporan CSV berhasil diunduh!', 'success');
   };
 
+  const exportStudentsCsv = (
+    rows: StudentProfile[],
+    options: { mode: 'all' | 'year' | 'month'; year?: number; month?: string }
+  ) => {
+    const escapeCsv = (val: string | number | null | undefined) =>
+      `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const periodLabel =
+      options.mode === 'year'
+        ? `Tahun ${options.year}`
+        : options.mode === 'month'
+          ? `Bulan ${options.year}-${options.month}`
+          : 'Semua Periode';
+
+    let csv =
+      '\uFEFFNo,NIM,Nama Mahasiswa,Email,Program Studi,Angkatan,IPK,Keahlian Utama,Status Verifikasi Portofolio,Jumlah Portofolio,Status Tim PJBL,Proyek Aktif,Periode Ekspor\n';
+
+    rows.forEach((s, i) => {
+      const verifLabel =
+        s.portfolioVerificationStatus === 'verified'
+          ? 'Terverifikasi'
+          : s.portfolioVerificationStatus === 'pending'
+            ? 'Menunggu Verifikasi'
+            : s.portfolioVerificationStatus === 'revision'
+              ? 'Perlu Revisi'
+              : 'Belum Unggah';
+
+      csv +=
+        [
+          i + 1,
+          s.nim,
+          s.name,
+          s.email,
+          s.prodi,
+          s.cohort,
+          s.gpa.toFixed(2),
+          (s.skills || []).join('; '),
+          verifLabel,
+          (s.portfolioItems || []).length,
+          s.statusTeam,
+          s.activeProjectName || '-',
+          periodLabel,
+        ]
+          .map(escapeCsv)
+          .join(',') + '\n';
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const fileSuffix =
+      options.mode === 'year'
+        ? `Tahun_${options.year}`
+        : options.mode === 'month'
+          ? `${options.year}-${options.month}`
+          : `Semua_${new Date().toISOString().slice(0, 10)}`;
+
+    link.setAttribute('href', url);
+    link.setAttribute('download', `Data_Mahasiswa_PJBL_${fileSuffix}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    showToast(
+      `Berhasil mengekspor ${rows.length} data mahasiswa (${periodLabel}) ke CSV!`,
+      'success'
+    );
+  };
+
   const openPortfolioReviewModal = (studentId: string, studentName: string, item: PortfolioItem) => {
     setPortfolioReviewModalData({ studentId, studentName, item });
   };
@@ -1220,6 +1294,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         simulateSiakadSync,
         resetData,
         exportCsvReport,
+        exportStudentsCsv,
         projectDetailModalId,
         openProjectDetailModal: (id: string) => setProjectDetailModalId(id),
         deleteProjectModalId,
