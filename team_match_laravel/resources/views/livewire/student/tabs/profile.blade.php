@@ -112,36 +112,19 @@
                 </p>
             </div>
 
-            <!-- Skills & Interests Grid -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
-                <div class="tm-card" style="padding: 20px; background-color: #FFFFFF;">
-                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 10px;">
-                        Keahlian Utama (Technical Skills)
-                    </h3>
-                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                        @forelse($currentStudent->skills ?? [] as $sk)
-                            <span class="badge badge-primary" style="font-size: 11.5px; padding: 5px 12px;">
-                                {{ $sk }}
-                            </span>
-                        @empty
-                            <span style="font-size: 12px; color: var(--color-text-muted);">Belum ada keahlian ditambahkan.</span>
-                        @endforelse
-                    </div>
-                </div>
-
-                <div class="tm-card" style="padding: 20px; background-color: #FFFFFF;">
-                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 10px;">
-                        Minat Topik & Riset (Interests)
-                    </h3>
-                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                        @forelse($currentStudent->interests ?? [] as $int)
-                            <span class="badge badge-sky" style="font-size: 11.5px; padding: 5px 12px;">
-                                {{ $int }}
-                            </span>
-                        @empty
-                            <span style="font-size: 12px; color: var(--color-text-muted);">Belum ada minat topik ditambahkan.</span>
-                        @endforelse
-                    </div>
+            <!-- Technical Skills Card -->
+            <div class="tm-card" style="padding: 20px; background-color: #FFFFFF;">
+                <h3 style="font-size: 14.5px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 10px;">
+                    Keahlian Utama (Technical Skills)
+                </h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    @forelse($currentStudent->skills ?? [] as $sk)
+                        <span class="badge badge-primary" style="font-size: 11.5px; padding: 5px 12px;">
+                            {{ $sk }}
+                        </span>
+                    @empty
+                        <span style="font-size: 12px; color: var(--color-text-muted);">Belum ada keahlian ditambahkan.</span>
+                    @endforelse
                 </div>
             </div>
 

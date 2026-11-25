@@ -45,6 +45,82 @@ class _InvitationsScreenState extends State<InvitationsScreen>
     invProv.fetchSentInvitations(studentId);
   }
 
+  Future<void> _showDeclineIncomingDialog(ProjectInvitation inv) async {
+    final reasonController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Tolak Undangan',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tolak tawaran bergabung ke proyek "${inv.projectTitle}"?'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Alasan penolakan (opsional)...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Tolak'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final reason = reasonController.text.trim();
+      final ok = await context.read<InvitationProvider>().respondInvitation(
+        inv.id,
+        InvitationStatus.declined,
+        declineReason: reason.isNotEmpty ? reason : null,
+      );
+      if (ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Undangan berhasil ditolak.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _acceptIncoming(ProjectInvitation inv) async {
+    final ok = await context.read<InvitationProvider>().respondInvitation(
+      inv.id,
+      InvitationStatus.accepted,
+    );
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Selamat! Anda telah bergabung di "${inv.projectTitle}".'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
+  }
+
   void _openChatWith(String otherUserId, {String? defaultName}) async {
     final authProvider = context.read<AuthProvider>();
     final currentStudent = authProvider.currentProfile;
@@ -421,10 +497,47 @@ class _InvitationsScreenState extends State<InvitationsScreen>
                 ],
                 const SizedBox(height: 14),
 
-                // Tombol Tunggal: Lihat Detail Undangan
+                if (isPending) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: Key('btn_decline_inv_${inv.id}'),
+                          onPressed: () => _showDeclineIncomingDialog(inv),
+                          icon: const Icon(Icons.close_rounded, size: 16, color: AppColors.error),
+                          label: const Text('Tolak', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            side: const BorderSide(color: Color(0xFFFECACA)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          key: Key('btn_accept_inv_${inv.id}'),
+                          onPressed: () => _acceptIncoming(inv),
+                          icon: const Icon(Icons.check_rounded, size: 16),
+                          label: const Text('Terima', style: TextStyle(fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            backgroundColor: AppColors.success,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+
+                // Tombol Lihat Detail Undangan
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton.icon(
+                  child: OutlinedButton.icon(
                     key: Key('btn_view_invitation_detail_${inv.id}'),
                     onPressed: () {
                       Navigator.of(
@@ -433,14 +546,11 @@ class _InvitationsScreenState extends State<InvitationsScreen>
                     },
                     icon: const Icon(Icons.visibility_outlined, size: 16),
                     label: const Text('Lihat Detail Undangan'),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      elevation: 0,
                     ),
                   ),
                 ),
@@ -651,6 +761,79 @@ class _InvitationsScreenState extends State<InvitationsScreen>
                     ),
                   ],
                 ),
+
+                if (inv.status == InvitationStatus.pending) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: Key('btn_cancel_invitation_${inv.id}'),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final invProvider = context.read<InvitationProvider>();
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            title: const Text(
+                              'Batalkan Undangan',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            content: Text(
+                              'Tarik kembali tawaran undangan untuk $invitedName?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(false),
+                                child: const Text('Kembali'),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.error,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () => Navigator.of(ctx).pop(true),
+                                child: const Text('Ya, Batalkan'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true && mounted) {
+                          final ok = await invProvider.cancelInvitation(inv.id);
+                          if (ok && mounted) {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text('Undangan berhasil dibatalkan.'),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.cancel_outlined,
+                        size: 15,
+                        color: AppColors.error,
+                      ),
+                      label: const Text(
+                        'Batalkan Undangan',
+                        style: TextStyle(color: AppColors.error, fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

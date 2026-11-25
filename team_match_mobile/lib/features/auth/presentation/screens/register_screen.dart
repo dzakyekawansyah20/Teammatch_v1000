@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
@@ -25,13 +26,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   int _selectedCohort = 2022;
   bool _obscurePassword = true;
 
-  final List<String> _studyPrograms = const [
-    'Teknik Informatika',
-    'Sistem Informasi',
-    'Desain Komunikasi Visual',
-    'Teknik Komputer',
-    'Manajemen Informatika',
-  ];
+  final List<String> _studyPrograms = AppConstants.studyPrograms;
 
   final List<int> _cohortYears = const [2021, 2022, 2023, 2024];
 

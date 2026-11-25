@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:team_match_mobile/app/app.dart';
+import 'package:team_match_mobile/app/router.dart';
 
 void main() {
   group('Recommendation Screen & UI Flow Tests', () {
     testWidgets(
       'RecommendationsScreen calculates and displays SAW ranked candidates with breakdown modal',
       (WidgetTester tester) async {
-        await tester.pumpWidget(const TeamMatchApp());
+        await tester.pumpWidget(
+          const TeamMatchApp(initialRoute: AppRoutes.mainShell),
+        );
         await tester.pumpAndSettle();
 
-        // Go to Rekomendasi via Proyek Saya
-        await tester.tap(find.byKey(const Key('home_shortcut_my_projects')));
+        // Go to Rekomendasi via Proyek Saya shortcut
+        final myProjectsShortcut = find.byKey(
+          const Key('home_shortcut_my_projects'),
+        );
+        expect(myProjectsShortcut, findsOneWidget);
+        await tester.tap(myProjectsShortcut);
         await tester.pumpAndSettle();
 
         final recButtons = find.widgetWithText(
@@ -45,7 +52,8 @@ void main() {
 
         // Verify modal content
         expect(find.text('Transparansi Skor SPK SAW'), findsOneWidget);
-        expect(find.text('Kecocokan Keahlian (Skill Match)'), findsOneWidget);
+        expect(find.text('Skill'), findsWidgets);
+        expect(find.text('Program Studi'), findsWidgets);
         expect(find.text('Tutup Rincian'), findsOneWidget);
 
         // Close modal

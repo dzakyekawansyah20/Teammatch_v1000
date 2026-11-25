@@ -21,6 +21,8 @@ class Project extends Model
         'deskripsi',
         'status',
         'member_slots',
+        'jurusan',
+        'preset_rekomendasi',
     ];
 
     protected $casts = [
@@ -89,7 +91,12 @@ class Project extends Model
 
     public function getProdiAttribute(): ?string
     {
-        return $this->owner?->student?->jurusan;
+        return $this->attributes['jurusan'] ?? $this->owner?->student?->jurusan;
+    }
+
+    public function setProdiAttribute(?string $value): void
+    {
+        $this->attributes['jurusan'] = $value;
     }
 
     public function getCategoryNameAttribute(): ?string

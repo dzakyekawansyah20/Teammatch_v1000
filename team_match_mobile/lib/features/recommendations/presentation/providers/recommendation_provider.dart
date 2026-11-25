@@ -24,6 +24,7 @@ class RecommendationProvider extends ChangeNotifier {
   Future<void> fetchRecommendations({
     required Project project,
     required List<StudentProfile> allProfiles,
+    String? preset,
   }) async {
     _selectedProject = project;
     _isLoading = true;
@@ -35,6 +36,7 @@ class RecommendationProvider extends ChangeNotifier {
           .getRecommendationsForProject(
             project: project,
             allCandidates: allProfiles,
+            preset: preset,
           );
     } catch (e) {
       _errorMessage = e.toString();
@@ -44,7 +46,7 @@ class RecommendationProvider extends ChangeNotifier {
     }
   }
 
-  void selectProject(Project project, List<StudentProfile> allProfiles) {
-    fetchRecommendations(project: project, allProfiles: allProfiles);
+  void selectProject(Project project, List<StudentProfile> allProfiles, {String? preset}) {
+    fetchRecommendations(project: project, allProfiles: allProfiles, preset: preset);
   }
 }

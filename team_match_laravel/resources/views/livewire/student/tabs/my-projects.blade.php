@@ -137,14 +137,26 @@
                             </button>
                         </div>
 
-                        <button
-                            type="button"
-                            wire:click="openProjectDetail('{{ $p->id }}')"
-                            class="btn btn-sm btn-primary"
-                            style="font-size: 12px; padding: 6px 14px;"
-                        >
-                            <span>Kelola Anggota</span>
-                        </button>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <button
+                                type="button"
+                                wire:click="openProjectRecommendations('{{ $p->id }}')"
+                                class="btn btn-sm btn-outline"
+                                style="font-size: 11.5px; padding: 5px 12px; color: var(--color-primary); border-color: #BFDBFE; font-weight: 700;"
+                                title="Lihat Rekomendasi Rekan Tim (SAW)"
+                            >
+                                <i data-lucide="sparkles" style="width: 13px; height: 13px;"></i>
+                                <span>Rekomendasi SAW</span>
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="openProjectDetail('{{ $p->id }}')"
+                                class="btn btn-sm btn-primary"
+                                style="font-size: 12px; padding: 6px 14px;"
+                            >
+                                <span>Kelola Anggota</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             @empty

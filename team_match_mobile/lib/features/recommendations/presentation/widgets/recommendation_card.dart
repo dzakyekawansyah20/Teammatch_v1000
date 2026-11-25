@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../app/router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
@@ -10,6 +11,8 @@ import '../../domain/models/recommendation.dart';
 import '../../domain/services/saw_engine.dart';
 
 import '../../../projects/domain/models/project.dart';
+import '../../../projects/domain/models/project_invitation.dart';
+import '../../../projects/presentation/providers/invitation_provider.dart';
 import '../../../projects/presentation/widgets/invite_candidate_modal.dart';
 
 class RecommendationCard extends StatelessWidget {
@@ -520,6 +523,64 @@ class RecommendationCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+
+            // Tombol Ajukan Undangan Tim
+            Builder(
+              builder: (ctx) {
+                final invProv = ctx.watch<InvitationProvider>();
+                final isAlreadyInvited = project != null &&
+                    invProv.sentInvitations.any(
+                      (inv) =>
+                          inv.projectId == project!.id &&
+                          inv.invitedStudentId == candidate.id &&
+                          inv.isPending,
+                    );
+                final isAlreadyAccepted = project != null &&
+                    invProv.sentInvitations.any(
+                      (inv) =>
+                          inv.projectId == project!.id &&
+                          inv.invitedStudentId == candidate.id &&
+                          inv.status == InvitationStatus.accepted,
+                    );
+
+                if (isAlreadyAccepted) {
+                  return AppButton(
+                    key: Key('btn_accepted_member_${candidate.id}'),
+                    label: 'Sudah Bergabung di Tim',
+                    icon: Icons.check_circle_rounded,
+                    variant: AppButtonVariant.outline,
+                    height: 40,
+                    onPressed: null,
+                  );
+                }
+
+                if (isAlreadyInvited) {
+                  return AppButton(
+                    key: Key('btn_already_invited_${candidate.id}'),
+                    label: 'Undangan Terkirim (Menunggu)',
+                    icon: Icons.hourglass_top_rounded,
+                    variant: AppButtonVariant.outline,
+                    height: 40,
+                    onPressed: null,
+                  );
+                }
+
+                return AppButton(
+                  key: Key('btn_invite_candidate_${candidate.id}'),
+                  label: 'Ajukan Undangan Tim',
+                  icon: Icons.send_rounded,
+                  height: 40,
+                  onPressed: () {
+                    showInviteCandidateModal(
+                      context,
+                      candidate: candidate,
+                      project: project,
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),

@@ -6,5 +6,6 @@ abstract class RecommendationRepository {
   Future<List<Recommendation>> getRecommendationsForProject({
     required Project project,
     required List<StudentProfile> allCandidates,
+    String? preset,
   });
 }

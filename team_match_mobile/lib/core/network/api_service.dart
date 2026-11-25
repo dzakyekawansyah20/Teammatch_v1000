@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -18,11 +19,35 @@ class ApiService {
     final trimmed = pathOrUrl.trim();
     if (trimmed.startsWith('blob:')) return null;
 
+    // Jika path adalah berkas lokal filesystem yang ada, biarkan apa adanya
+    if (!kIsWeb) {
+      try {
+        final localFile = File(trimmed);
+        if (localFile.existsSync()) {
+          return trimmed;
+        }
+      } catch (_) {}
+    }
+
+    final baseUri = Uri.parse(baseUrl);
+
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       final parsed = Uri.tryParse(trimmed);
-      final baseUri = Uri.parse(baseUrl);
-      if (parsed != null && (parsed.host == 'localhost' || parsed.host == '127.0.0.1') && baseUri.host != '127.0.0.1' && baseUri.host != 'localhost') {
-        return parsed.replace(host: baseUri.host, port: baseUri.hasPort ? baseUri.port : parsed.port).toString();
+      if (parsed != null) {
+        final hostLower = parsed.host.toLowerCase();
+        final isLocalServer = hostLower == 'localhost' ||
+            hostLower == '127.0.0.1' ||
+            hostLower == '10.0.2.2' ||
+            hostLower == baseUri.host.toLowerCase();
+
+        if (isLocalServer) {
+          final targetPort = baseUri.hasPort ? baseUri.port : null;
+          return parsed.replace(
+            scheme: baseUri.scheme,
+            host: baseUri.host,
+            port: targetPort,
+          ).toString();
+        }
       }
       return trimmed;
     }

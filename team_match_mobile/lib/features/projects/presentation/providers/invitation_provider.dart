@@ -94,4 +94,20 @@ class InvitationProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<bool> cancelInvitation(String invitationId) async {
+    try {
+      final success = await _repository.cancelInvitation(invitationId);
+      if (success) {
+        _sentInvitations.removeWhere((inv) => inv.id == invitationId);
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal membatalkan undangan: $e';
+      notifyListeners();
+      return false;
+    }
+  }
 }

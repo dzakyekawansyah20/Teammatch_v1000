@@ -139,10 +139,10 @@ class ApiProfileRepository implements ProfileRepository {
     try {
       final response = await ApiService.post('/mahasiswa/${profile.id}', {
         'bio': profile.bio,
+        'jurusan': profile.studyProgram,
+        'study_program': profile.studyProgram,
         'keahlian': profile.skills,
         'skills': profile.skills,
-        'minat': profile.interests,
-        'interests': profile.interests,
         'ketersediaan': profile.availability,
         'availability': profile.availability,
         'ipk': profile.gpa,

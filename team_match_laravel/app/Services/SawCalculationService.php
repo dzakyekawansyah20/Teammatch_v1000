@@ -9,38 +9,115 @@ use Illuminate\Support\Str;
 
 class SawCalculationService
 {
+    public const PRESETS = [
+        'Standar Berimbang' => [
+            'name' => 'Standar Berimbang',
+            'desc' => 'Bobot merata dengan fokus seimbang antara keahlian dan kriteria pendukung.',
+            'weights' => [
+                'skill_match' => 0.30,
+                'study_program_match' => 0.25,
+                'availability' => 0.15,
+                'experience' => 0.25,
+                'gpa' => 0.05,
+            ],
+            'percentages' => [
+                'Skill' => 30,
+                'Program Studi' => 25,
+                'Ketersediaan Waktu' => 15,
+                'Portofolio' => 25,
+                'IPK' => 5,
+            ],
+        ],
+        'Fokus Akademik' => [
+            'name' => 'Fokus Akademik',
+            'desc' => 'Memprioritaskan kesesuaian program studi dan pencapaian akademik (IPK).',
+            'weights' => [
+                'skill_match' => 0.20,
+                'study_program_match' => 0.35,
+                'availability' => 0.10,
+                'experience' => 0.15,
+                'gpa' => 0.20,
+            ],
+            'percentages' => [
+                'Skill' => 20,
+                'Program Studi' => 35,
+                'Ketersediaan Waktu' => 10,
+                'Portofolio' => 15,
+                'IPK' => 20,
+            ],
+        ],
+        'Fokus Portofolio' => [
+            'name' => 'Fokus Portofolio',
+            'desc' => 'Mengutamakan karya portofolio dan pengalaman terverifikasi.',
+            'weights' => [
+                'skill_match' => 0.20,
+                'study_program_match' => 0.10,
+                'availability' => 0.10,
+                'experience' => 0.50,
+                'gpa' => 0.10,
+            ],
+            'percentages' => [
+                'Skill' => 20,
+                'Program Studi' => 10,
+                'Ketersediaan Waktu' => 10,
+                'Portofolio' => 50,
+                'IPK' => 10,
+            ],
+        ],
+        'Fokus Keahlian' => [
+            'name' => 'Fokus Keahlian',
+            'desc' => 'Menitikberatkan kecocokan teknis (hard skills) sebagai prioritas utama tim.',
+            'weights' => [
+                'skill_match' => 0.50,
+                'study_program_match' => 0.15,
+                'availability' => 0.15,
+                'experience' => 0.15,
+                'gpa' => 0.05,
+            ],
+            'percentages' => [
+                'Skill' => 50,
+                'Program Studi' => 15,
+                'Ketersediaan Waktu' => 15,
+                'Portofolio' => 15,
+                'IPK' => 5,
+            ],
+        ],
+    ];
+
+    public static function normalizePresetName(?string $name): string
+    {
+        $normalized = Str::lower(trim((string) $name));
+
+        return match ($normalized) {
+            'akademik', 'fokus akademik' => 'Fokus Akademik',
+            'portofolio', 'fokus portofolio', 'pengalaman', 'fokus pengalaman' => 'Fokus Portofolio',
+            'keahlian', 'fokus keahlian', 'teknis', 'fokus keahlian teknis' => 'Fokus Keahlian',
+            default => 'Standar Berimbang',
+        };
+    }
+
+    public static function getPresetWeights(?string $name): array
+    {
+        $key = self::normalizePresetName($name);
+        return self::PRESETS[$key]['weights'] ?? self::PRESETS['Standar Berimbang']['weights'];
+    }
+
+    public static function getPresetDetails(?string $name): array
+    {
+        $key = self::normalizePresetName($name);
+        return self::PRESETS[$key] ?? self::PRESETS['Standar Berimbang'];
+    }
+
     public static function getDefaultCriteria(array $customWeights = []): array
     {
-        $storedCriteria = SawWeight::query()->orderBy('id')->get();
-        if ($storedCriteria->isNotEmpty()) {
-            return $storedCriteria->map(function (SawWeight $criterion) use ($customWeights) {
-                $key = self::criterionKey($criterion->nama_kriteria);
-
-                return [
-                    'key' => $key,
-                    'label' => $criterion->nama_kriteria,
-                    'weight' => $customWeights[$key] ?? (float) $criterion->bobot,
-                    'type' => strtolower((string) $criterion->jenis) === 'cost' ? 'cost' : 'benefit',
-                ];
-            })->all();
-        }
-
-        $weights = $customWeights ?: [
-            'skill_match' => 0.30,
-            'interest_match' => 0.20,
-            'study_program_match' => 0.15,
-            'availability' => 0.15,
-            'experience' => 0.10,
-            'gpa' => 0.10,
-        ];
+        $weights = !empty($customWeights) ? $customWeights : self::getPresetWeights('Standar Berimbang');
 
         return [
-            ['key' => 'skill_match', 'label' => 'Kecocokan Keahlian (Skill Match)', 'weight' => $weights['skill_match'] ?? 0.30, 'type' => 'benefit'],
-            ['key' => 'interest_match', 'label' => 'Kecocokan Minat / Topik', 'weight' => $weights['interest_match'] ?? 0.20, 'type' => 'benefit'],
-            ['key' => 'study_program_match', 'label' => 'Kesesuaian Program Studi', 'weight' => $weights['study_program_match'] ?? 0.15, 'type' => 'benefit'],
-            ['key' => 'availability', 'label' => 'Ketersediaan Waktu / Komitmen', 'weight' => $weights['availability'] ?? 0.15, 'type' => 'benefit'],
-            ['key' => 'experience', 'label' => 'Pengalaman & Portofolio', 'weight' => $weights['experience'] ?? 0.10, 'type' => 'benefit'],
-            ['key' => 'gpa', 'label' => 'Indeks Prestasi Kumulatif (IPK)', 'weight' => $weights['gpa'] ?? 0.10, 'type' => 'benefit'],
+            ['key' => 'skill_match', 'label' => 'Skill', 'weight' => $weights['skill_match'] ?? 0.30, 'type' => 'benefit'],
+            ['key' => 'study_program_match', 'label' => 'Program Studi', 'weight' => $weights['study_program_match'] ?? 0.25, 'type' => 'benefit'],
+            ['key' => 'availability', 'label' => 'Ketersediaan Waktu', 'weight' => $weights['availability'] ?? 0.15, 'type' => 'benefit'],
+            ['key' => 'experience', 'label' => 'Portofolio', 'weight' => $weights['experience'] ?? 0.25, 'type' => 'benefit'],
+            ['key' => 'gpa', 'label' => 'IPK', 'weight' => $weights['gpa'] ?? 0.05, 'type' => 'benefit'],
         ];
     }
 
@@ -77,33 +154,20 @@ class SawCalculationService
             $skillScore = count($reqSkills) > 0 ? $matchedCount / count($reqSkills) : 0.0;
         }
 
-        // 2. C2: Interest Match
-        $interestScore = 0.2;
-        $projectKeywords = array_merge(
-            [strtolower($project->category ?? '')],
-            explode(' ', strtolower($project->title))
-        );
-        foreach ($candidate->interests ?? [] as $interest) {
-            $intLower = strtolower($interest);
-            foreach ($projectKeywords as $kw) {
-                if (!empty($kw) && (str_contains($kw, $intLower) || str_contains($intLower, $kw))) {
-                    $interestScore += 0.4;
-                    break;
-                }
-            }
-        }
-        $interestScore = min(1.0, $interestScore);
-
-        // 3. C3: Study Program Match
+        // 2. C2: Study Program Match
         $programScore = 0.3;
-        $candidateProgram = strtolower(trim($candidate->prodi));
-        $targetProgs = array_map(fn($p) => strtolower(trim($p)), $project->target_programs ?? []);
-        if (in_array($candidateProgram, $targetProgs)) {
+        $candidateProgram = strtolower(trim((string) ($candidate->prodi ?? '')));
+        $targetProgs = array_map(fn($p) => strtolower(trim((string) $p)), $project->target_programs ?? []);
+        if (!empty($project->jurusan)) {
+            $targetProgs[] = strtolower(trim((string) $project->jurusan));
+        }
+        $targetProgs = array_unique(array_filter($targetProgs));
+        if (empty($targetProgs) || in_array($candidateProgram, $targetProgs)) {
             $programScore = 1.0;
         }
 
-        // 4. C4: Availability
-        $avail = strtolower($candidate->availability ?? 'tersedia');
+        // 3. C3: Availability (Ketersediaan Waktu)
+        $avail = strtolower(trim((string) ($candidate->availability ?? 'tersedia')));
         $availabilityScore = match ($avail) {
             'tersedia' => 1.0,
             'terbatas' => 0.6,
@@ -111,15 +175,51 @@ class SawCalculationService
             default => 0.5,
         };
 
-        // 5. C5: Experience
-        $experienceScore = min(1.0, 0.2 + (($candidate->project_count ?? 0) * 0.2));
+        // 4. C4: Portofolio (Experience)
+        // Aturan Kriteria Portofolio:
+        // - Belum diverifikasi / Menunggu verifikasi: Nilai = 25 (0.25)
+        // - Disetujui / Terverifikasi: Nilai = 100 (1.00)
+        // - Direvisi: Nilai = 0 (0.00)
+        // - Tidak ada portofolio / kosong: Nilai = 0 (0.00)
+        $portfolioItems = $candidate->portfolio_items ?? [];
+        $experienceScore = 0.0;
+        if (!empty($portfolioItems)) {
+            $hasVerified = false;
+            $hasPending = false;
+            $allRevision = true;
 
-        // 6. C6: GPA
-        $gpaScore = min(1.0, max(0.0, ($candidate->gpa ?? 0.0) / 4.0));
+            foreach ($portfolioItems as $item) {
+                $status = strtolower(trim((string) ($item['verification_status'] ?? $item['status'] ?? '')));
+                if (in_array($status, ['verified', 'terverifikasi', 'disetujui'])) {
+                    $hasVerified = true;
+                    $allRevision = false;
+                    break;
+                }
+                if (in_array($status, ['pending', 'menunggu', 'belum diverifikasi'])) {
+                    $hasPending = true;
+                    $allRevision = false;
+                }
+                if (!in_array($status, ['revision', 'revisi', 'ditolak'])) {
+                    $allRevision = false;
+                }
+            }
+
+            if ($hasVerified) {
+                $experienceScore = 1.0; // Nilai 100
+            } elseif ($hasPending) {
+                $experienceScore = 0.25; // Nilai 25
+            } elseif ($allRevision) {
+                $experienceScore = 0.0; // Nilai 0
+            } else {
+                $experienceScore = 0.25;
+            }
+        }
+
+        // 5. C5: IPK (GPA)
+        $gpaScore = min(1.0, max(0.0, ((float) ($candidate->gpa ?? 0.0)) / 4.0));
 
         return [
             'skill_match' => $skillScore,
-            'interest_match' => $interestScore,
             'study_program_match' => $programScore,
             'availability' => $availabilityScore,
             'experience' => $experienceScore,
@@ -134,7 +234,10 @@ class SawCalculationService
             return [];
         }
 
-        $criteria = self::getDefaultCriteria($customWeights);
+        $presetKey = self::normalizePresetName($project->preset_rekomendasi ?? 'Standar Berimbang');
+        $presetWeights = self::getPresetWeights($presetKey);
+        $weights = !empty($customWeights) ? array_merge($presetWeights, $customWeights) : $presetWeights;
+        $criteria = self::getDefaultCriteria($weights);
 
         $rawMatrix = [];
         foreach ($candidateList as $candidate) {

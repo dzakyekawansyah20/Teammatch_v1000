@@ -32,6 +32,59 @@ class JoinRequest extends Model
         return $this->belongsTo(Student::class, 'user_id', 'id');
     }
 
+    public function invitedStudent(): BelongsTo
+    {
+        return $this->belongsTo(Student::class, 'user_id', 'id');
+    }
+
+    public function getInvitedStudentAttribute(): ?Student
+    {
+        return $this->student;
+    }
+
+    public function getProjectTitleAttribute(): string
+    {
+        return $this->project?->title ?: ($this->project?->nama_proyek ?? 'Proyek #' . $this->proyek_id);
+    }
+
+    public function getInviterNameAttribute(): string
+    {
+        return $this->project?->owner_name ?: ($this->project?->owner?->name ?? 'Inisiator');
+    }
+
+    public function getInviterStudentIdAttribute(): ?int
+    {
+        return $this->project?->pembuat_id;
+    }
+
+    public function getInvitedStudentIdAttribute(): ?int
+    {
+        return $this->user_id;
+    }
+
+    public function getRoleOfferedAttribute(): string
+    {
+        $desc = (string) $this->deskripsi;
+        if (str_contains($desc, ':')) {
+            $parts = explode(':', $desc, 2);
+            $role = trim($parts[0]);
+            if (!empty($role)) {
+                return $role;
+            }
+        }
+        return $this->jenis_pengajuan === 'undangan' ? 'Anggota Tim' : ($this->jenis_pengajuan ?: 'Anggota Tim');
+    }
+
+    public function getDeclineReasonAttribute(): ?string
+    {
+        $desc = (string) $this->deskripsi;
+        if (str_contains($desc, 'Alasan penolakan:')) {
+            $parts = explode('Alasan penolakan:', $desc, 2);
+            return trim($parts[1]);
+        }
+        return null;
+    }
+
     public function getProjectIdAttribute(): int
     {
         return (int) $this->proyek_id;

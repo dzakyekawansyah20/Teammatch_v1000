@@ -6,6 +6,7 @@ class PortfolioItem {
   final String? link;
   final DateTime? date;
   final String verificationStatus; // 'unsubmitted', 'pending', 'verified', 'revision'
+  String get status => verificationStatus;
   final String? reviewerNotes;
   final DateTime? verifiedAt;
 

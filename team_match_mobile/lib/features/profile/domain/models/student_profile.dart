@@ -113,7 +113,7 @@ class StudentProfile {
       availability: json['availability'] as String? ?? 'Tersedia',
       projectCount: json['project_count'] as int? ?? 0,
       gpa: (json['gpa'] as num?)?.toDouble() ?? 3.50,
-      avatarUrl: json['avatar_url'] as String?,
+      avatarUrl: (json['avatar_url'] ?? json['foto_profil'])?.toString(),
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -173,8 +173,23 @@ class StudentProfile {
       }
     }
 
-    final avatarUrl =
-        json['foto_profil']?.toString() ?? json['avatar_url']?.toString();
+    String? avatarUrl;
+    final avatarCandidates = [
+      json['avatar_url'],
+      json['foto_profil'],
+      json['avatar'],
+      json['profile_photo'],
+      json['profile_picture'],
+    ];
+    for (final candidate in avatarCandidates) {
+      if (candidate != null) {
+        final val = candidate.toString().trim();
+        if (val.isNotEmpty && val != 'null' && !val.startsWith('blob:')) {
+          avatarUrl = val;
+          break;
+        }
+      }
+    }
 
     // Availability normalizer
     String rawAvail = (json['availability'] ??

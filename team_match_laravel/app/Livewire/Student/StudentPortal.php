@@ -84,19 +84,20 @@ class StudentPortal extends Component
     public string $formTitle = '';
     public string $formDescription = '';
     public string $formCategory = 'IoT & Lingkungan';
+    public string $formProdi = 'TRPL';
+    public string $formPreset = 'Standar Berimbang';
     public int $formMemberSlots = 4;
     public string $formDeadline = '';
     public string $formPosterUrl = '';
     public string $formRequiredSkillsInput = '';
-    public array $formTargetPrograms = ['Teknik Informatika'];
+    public array $formTargetPrograms = ['TRPL'];
     public array $formTargetCohorts = [2022];
     public array $formCriteriaWeights = [
         'skill_match' => 0.30,
-        'interest_match' => 0.20,
-        'study_program_match' => 0.15,
+        'study_program_match' => 0.25,
         'availability' => 0.15,
-        'experience' => 0.10,
-        'gpa' => 0.10,
+        'experience' => 0.25,
+        'gpa' => 0.05,
     ];
 
     // Invite Candidate Modal
@@ -116,8 +117,9 @@ class StudentPortal extends Component
     // Edit Profile Modal
     public bool $isEditProfileModalOpen = false;
     public string $editBio = '';
+    public string $editProdi = 'TRPL';
+    public array $editSkills = [];
     public string $editSkillsInput = '';
-    public string $editInterestsInput = '';
     public string $editAvailability = 'tersedia';
     public string $editGpa = '3.50';
     public string $editLinksInput = '';
@@ -126,6 +128,9 @@ class StudentPortal extends Component
     public string $editPortfolioTitle = '';
     public string $editPortfolioDesc = '';
     public string $editPortfolioLink = '';
+    public array $officialSkills = [
+        'Backend', 'Frontend', 'UI/UX', 'Mobile Dev', 'Flutter', 'IoT', 'Machine Learning', 'Data Science', 'DevOps'
+    ];
 
     // Competitions Filters
     public string $compCategoryFilter = 'Semua';
@@ -138,17 +143,14 @@ class StudentPortal extends Component
     {
         $this->currentStudentId = (string) auth()->id();
         $this->activeChatPartnerId = null;
-        $this->sawProjectId = (string) (Project::query()->value('id') ?? '');
+        $myFirstProject = Project::where('pembuat_id', $this->currentStudentId)->first();
+        $this->sawProjectId = $myFirstProject ? (string) $myFirstProject->id : '';
         $this->inviteCandidateProjectId = $this->sawProjectId;
         $this->formDeadline = date('Y-m-d', strtotime('+30 days'));
-        $this->customSawWeights = [
-            'skill_match' => 0.30,
-            'interest_match' => 0.20,
-            'study_program_match' => 0.15,
-            'availability' => 0.15,
-            'experience' => 0.10,
-            'gpa' => 0.10,
-        ];
+
+        $normPreset = SawCalculationService::normalizePresetName($myFirstProject?->preset_rekomendasi ?? 'Standar Berimbang');
+        $this->sawWeightPreset = $normPreset;
+        $this->customSawWeights = SawCalculationService::getPresetWeights($normPreset);
     }
 
     public function setTab(string $tab)
@@ -415,6 +417,20 @@ class StudentPortal extends Component
         $this->rejectJoinReqModalId = null;
     }
 
+    // Recommendations Navigation
+    public function openProjectRecommendations(string $projectId)
+    {
+        $this->sawProjectId = $projectId;
+        $proj = Project::find($projectId);
+        if ($proj) {
+            $normalized = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
+            $this->sawWeightPreset = $normalized;
+            $this->customSawWeights = SawCalculationService::getPresetWeights($normalized);
+        }
+        $this->activeTab = 'recommendations';
+        $this->closeAllModals();
+    }
+
     // Invitations
     public function openInviteCandidateModal(string $candidateId)
     {
@@ -422,13 +438,14 @@ class StudentPortal extends Component
         $myProjs = Project::where('pembuat_id', $this->currentStudentId)->get();
         if ($myProjs->isNotEmpty()) {
             $availableProj = $myProjs->first(fn($p) => $p->remaining_slots > 0);
-            $this->inviteCandidateProjectId = $availableProj ? $availableProj->id : $myProjs->first()->id;
+            $this->inviteCandidateProjectId = $availableProj ? (string) $availableProj->id : (string) $myProjs->first()->id;
         }
     }
 
     public function submitInvitation()
     {
         if (!$this->inviteCandidateTargetId || !$this->inviteCandidateProjectId) {
+            $this->showToast('Pilih proyek dan target mahasiswa terlebih dahulu.', 'warning');
             return;
         }
 
@@ -438,8 +455,39 @@ class StudentPortal extends Component
             return;
         }
 
+        if ((int) $project->pembuat_id !== (int) auth()->id()) {
+            $this->showToast('Hanya pembuat proyek yang berhak mengundang anggota tim.', 'error');
+            return;
+        }
+
         if ($project->remaining_slots <= 0) {
             $this->showToast('Gagal mengirim undangan. Kuota anggota tim untuk proyek ini sudah penuh.', 'error');
+            return;
+        }
+
+        if ((int) $this->inviteCandidateTargetId === (int) auth()->id()) {
+            $this->showToast('Anda tidak dapat mengundang diri Anda sendiri.', 'warning');
+            return;
+        }
+
+        // Cek anggota sudah diterima
+        $alreadyMember = JoinRequest::where('proyek_id', $project->id)
+            ->where('user_id', $this->inviteCandidateTargetId)
+            ->whereIn('status', ['diterima', 'accepted'])
+            ->exists();
+        if ($alreadyMember) {
+            $this->showToast('Mahasiswa ini sudah menjadi anggota tim proyek ini.', 'warning');
+            return;
+        }
+
+        // Cek undangan aktif
+        $alreadyInvited = JoinRequest::where('proyek_id', $project->id)
+            ->where('user_id', $this->inviteCandidateTargetId)
+            ->where('jenis_pengajuan', 'undangan')
+            ->whereIn('status', ['menunggu', 'pending'])
+            ->exists();
+        if ($alreadyInvited) {
+            $this->showToast('Undangan untuk mahasiswa ini sudah pernah dikirim dan masih menunggu konfirmasi.', 'warning');
             return;
         }
 
@@ -455,6 +503,7 @@ class StudentPortal extends Component
         $invitedStudent = Student::find($this->inviteCandidateTargetId);
         $this->showToast("Undangan kolaborasi berhasil dikirimkan ke {$invitedStudent?->name}!");
         $this->inviteCandidateTargetId = null;
+        $this->closeAllModals();
     }
 
     public function acceptInvitation(string $invitationId)
@@ -468,17 +517,25 @@ class StudentPortal extends Component
                 return;
             }
 
-            $inv->update(['status' => 'diterima']);
+            DB::transaction(function () use ($inv) {
+                $inv->update(['status' => 'diterima']);
 
-            $acceptedCount = JoinRequest::where('proyek_id', $inv->proyek_id)
-                ->where('status', 'diterima')
-                ->count();
-            $team = ProjectMember::firstOrCreate(
-                ['proyek_id' => $inv->proyek_id],
-                ['nama_tim' => $inv->project->title ?? 'Tim Proyek', 'deskripsi' => 'Tim proyek', 'jumlah_anggota' => 0, 'status' => 'aktif']
-            );
-            $team->jumlah_anggota = $acceptedCount;
-            $team->save();
+                $acceptedCount = JoinRequest::where('proyek_id', $inv->proyek_id)
+                    ->whereIn('status', ['diterima', 'accepted'])
+                    ->count();
+
+                $team = ProjectMember::firstOrCreate(
+                    ['proyek_id' => $inv->proyek_id],
+                    [
+                        'nama_tim' => $inv->project->title ?? 'Tim Proyek',
+                        'deskripsi' => 'Tim proyek',
+                        'jumlah_anggota' => 0,
+                        'status' => 'aktif'
+                    ]
+                );
+                $team->jumlah_anggota = $acceptedCount;
+                $team->save();
+            });
 
             $this->showToast("Undangan untuk '{$inv->project->title}' berhasil diterima! Anda telah bergabung ke tim.");
         }
@@ -501,8 +558,9 @@ class StudentPortal extends Component
                 ]);
                 $this->showToast("Tawaran undangan proyek telah ditolak.");
             }
+            $this->declineInvModalId = null;
+            $this->closeAllModals();
         }
-        $this->declineInvModalId = null;
     }
 
     public function cancelInvitation(string $invitationId)
@@ -517,54 +575,34 @@ class StudentPortal extends Component
     // SAW Weight Presets
     public function setSawPreset(string $preset)
     {
-        $this->sawWeightPreset = $preset;
-        switch ($preset) {
-            case 'akademik':
-                $this->customSawWeights = [
-                    'skill_match' => 0.20,
-                    'interest_match' => 0.15,
-                    'study_program_match' => 0.20,
-                    'availability' => 0.10,
-                    'experience' => 0.10,
-                    'gpa' => 0.25,
-                ];
-                $this->showToast("Preset bobot 'Fokus Akademik' diterapkan!");
-                break;
-            case 'pengalaman':
-                $this->customSawWeights = [
-                    'skill_match' => 0.25,
-                    'interest_match' => 0.15,
-                    'study_program_match' => 0.10,
-                    'availability' => 0.15,
-                    'experience' => 0.30,
-                    'gpa' => 0.05,
-                ];
-                $this->showToast("Preset bobot 'Fokus Pengalaman' diterapkan!");
-                break;
-            case 'teknis':
-                $this->customSawWeights = [
-                    'skill_match' => 0.40,
-                    'interest_match' => 0.20,
-                    'study_program_match' => 0.10,
-                    'availability' => 0.15,
-                    'experience' => 0.10,
-                    'gpa' => 0.05,
-                ];
-                $this->showToast("Preset bobot 'Fokus Keahlian Teknis' diterapkan!");
-                break;
-            case 'standar':
-            default:
-                $this->customSawWeights = [
-                    'skill_match' => 0.30,
-                    'interest_match' => 0.20,
-                    'study_program_match' => 0.15,
-                    'availability' => 0.15,
-                    'experience' => 0.10,
-                    'gpa' => 0.10,
-                ];
-                $this->showToast("Preset bobot 'Standar Berimbang' diterapkan!");
-                break;
+        $normalized = SawCalculationService::normalizePresetName($preset);
+        $this->sawWeightPreset = $normalized;
+        $this->customSawWeights = SawCalculationService::getPresetWeights($normalized);
+
+        if (!empty($this->sawProjectId)) {
+            $proj = Project::find($this->sawProjectId);
+            if ($proj && (int) $proj->pembuat_id === (int) auth()->id()) {
+                $proj->update(['preset_rekomendasi' => $normalized]);
+            }
         }
+
+        $this->showToast("Preset bobot '{$normalized}' diterapkan!");
+    }
+
+    public function updatedSawProjectId($value)
+    {
+        $proj = Project::find($value);
+        if ($proj) {
+            $normalized = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
+            $this->sawWeightPreset = $normalized;
+            $this->customSawWeights = SawCalculationService::getPresetWeights($normalized);
+        }
+    }
+
+    public function updatedFormPreset($value)
+    {
+        $this->formPreset = SawCalculationService::normalizePresetName($value);
+        $this->formCriteriaWeights = SawCalculationService::getPresetWeights($this->formPreset);
     }
 
     // Saw Breakdown Modal
@@ -601,20 +639,26 @@ class StudentPortal extends Component
                 $this->formDeadline = $proj->deadline ?: date('Y-m-d', strtotime('+30 days'));
                 $this->formPosterUrl = $proj->poster_url ?: '';
                 $this->formRequiredSkillsInput = implode(', ', $proj->required_skills ?: []);
-                $this->formTargetPrograms = $proj->target_programs ?: ($curr?->prodi ? [$curr->prodi] : ['Teknik Informatika']);
+                $this->formProdi = $proj->jurusan ?: ($proj->prodi ?: 'TRPL');
+                $this->formTargetPrograms = [$this->formProdi];
                 $this->formTargetCohorts = $proj->target_cohorts ?: ($curr?->cohort ? [$curr->cohort] : [2022]);
+                $this->formPreset = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
+                $this->formCriteriaWeights = SawCalculationService::getPresetWeights($this->formPreset);
             }
         } else {
             $this->editingProjectId = null;
             $this->formTitle = '';
             $this->formDescription = '';
             $this->formCategory = 'IoT & Lingkungan';
+            $this->formProdi = $curr?->jurusan ?: ($curr?->prodi ?: 'TRPL');
             $this->formMemberSlots = 4;
             $this->formDeadline = date('Y-m-d', strtotime('+30 days'));
             $this->formPosterUrl = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800';
             $this->formRequiredSkillsInput = 'Flutter, UI/UX, Backend API';
-            $this->formTargetPrograms = $curr?->prodi ? [$curr->prodi] : ['Teknik Informatika'];
+            $this->formTargetPrograms = [$this->formProdi];
             $this->formTargetCohorts = $curr?->cohort ? [$curr->cohort] : [2022];
+            $this->formPreset = 'Standar Berimbang';
+            $this->formCriteriaWeights = SawCalculationService::getPresetWeights('Standar Berimbang');
         }
         $this->isProjectFormOpen = true;
     }
@@ -636,10 +680,15 @@ class StudentPortal extends Component
         }
         $targetSlots = max(1, (int) ($this->formMemberSlots ?: 4));
 
+        $presetNorm = SawCalculationService::normalizePresetName($this->formPreset);
+        if (!in_array($presetNorm, ['Standar Berimbang', 'Fokus Akademik', 'Fokus Portofolio', 'Fokus Keahlian'])) {
+            $presetNorm = 'Standar Berimbang';
+        }
+
         if ($this->editingProjectId) {
             $proj = Project::find($this->editingProjectId);
             if ($proj) {
-                DB::transaction(function () use ($proj, $categoryId, $skills, $targetSlots) {
+                DB::transaction(function () use ($proj, $categoryId, $skills, $targetSlots, $presetNorm) {
                     $updateData = [
                         'nama_proyek' => $this->formTitle,
                         'deskripsi' => $this->formDescription,
@@ -647,6 +696,12 @@ class StudentPortal extends Component
                     ];
                     if (Schema::hasColumn('proyek', 'member_slots')) {
                         $updateData['member_slots'] = $targetSlots;
+                    }
+                    if (Schema::hasColumn('proyek', 'jurusan')) {
+                        $updateData['jurusan'] = $this->formProdi;
+                    }
+                    if (Schema::hasColumn('proyek', 'preset_rekomendasi')) {
+                        $updateData['preset_rekomendasi'] = $presetNorm;
                     }
                     $proj->update($updateData);
 
@@ -656,7 +711,7 @@ class StudentPortal extends Component
                 $this->showToast("Proyek '{$this->formTitle}' berhasil diperbarui!");
             }
         } else {
-            DB::transaction(function () use ($curr, $categoryId, $skills, $targetSlots) {
+            DB::transaction(function () use ($curr, $categoryId, $skills, $targetSlots, $presetNorm) {
                 $createData = [
                     'pembuat_id' => $curr->id,
                     'kategori_id' => $categoryId,
@@ -666,6 +721,12 @@ class StudentPortal extends Component
                 ];
                 if (Schema::hasColumn('proyek', 'member_slots')) {
                     $createData['member_slots'] = $targetSlots;
+                }
+                if (Schema::hasColumn('proyek', 'jurusan')) {
+                    $createData['jurusan'] = $this->formProdi;
+                }
+                if (Schema::hasColumn('proyek', 'preset_rekomendasi')) {
+                    $createData['preset_rekomendasi'] = $presetNorm;
                 }
                 $project = Project::create($createData);
 
@@ -750,10 +811,13 @@ class StudentPortal extends Component
         $curr = Student::with(['user', 'profile'])->find($this->currentStudentId);
         if ($curr) {
             $this->editBio = $curr->bio ?? '';
-            $this->editSkillsInput = implode(', ', $curr->skills ?? []);
-            $this->editInterestsInput = implode(', ', $curr->interests ?? []);
+            $rawProdi = $curr->prodi ?: ($curr->jurusan ?: 'TRPL');
+            $upperProdi = strtoupper(trim((string) $rawProdi));
+            $this->editProdi = in_array($upperProdi, ['TRPL', 'TRI', 'TRE', 'MI']) ? $upperProdi : 'TRPL';
+            $this->editSkills = is_array($curr->skills) ? $curr->skills : array_values(array_filter(array_map('trim', explode(',', $curr->skills ?? ''))));
+            $this->editSkillsInput = implode(', ', $this->editSkills);
             $this->editAvailability = strtolower($curr->availability ?? 'tersedia');
-            $this->editGpa = number_format($curr->gpa ?? 3.50, 2, '.', '');
+            $this->editGpa = number_format((float) ($curr->gpa ?? 3.50), 2, '.', '');
             $this->editLinksInput = implode(', ', $curr->portfolio_links ?? []);
         }
         $this->editAvatarFile = null;
@@ -762,6 +826,22 @@ class StudentPortal extends Component
         $this->editPortfolioDesc = '';
         $this->editPortfolioLink = '';
         $this->isEditProfileModalOpen = true;
+    }
+
+    public function toggleEditSkill(string $skill): void
+    {
+        if (in_array($skill, $this->editSkills)) {
+            $this->editSkills = array_values(array_diff($this->editSkills, [$skill]));
+        } else {
+            $this->editSkills[] = $skill;
+        }
+        $this->editSkillsInput = implode(', ', $this->editSkills);
+    }
+
+    public function removeEditSkill(string $skill): void
+    {
+        $this->editSkills = array_values(array_diff($this->editSkills, [$skill]));
+        $this->editSkillsInput = implode(', ', $this->editSkills);
     }
 
     /**
@@ -901,9 +981,11 @@ class StudentPortal extends Component
                 ];
             }
 
-            // 4. Olah data kriteria, minat, IPK, ketersediaan, tautan
-            $skills = array_filter(array_map('trim', explode(',', $this->editSkillsInput)));
-            $interests = array_filter(array_map('trim', explode(',', $this->editInterestsInput)));
+            // 4. Olah data prodi, keahlian, IPK, ketersediaan, tautan
+            $skills = !empty($this->editSkills)
+                ? $this->editSkills
+                : array_filter(array_map('trim', explode(',', $this->editSkillsInput)));
+            $skills = array_values(array_unique($skills));
             $links = array_filter(array_map('trim', explode(',', $this->editLinksInput)));
             $avail = in_array(strtolower($this->editAvailability), ['tersedia', 'terbatas', 'sibuk'])
                 ? strtolower($this->editAvailability)
@@ -918,7 +1000,6 @@ class StudentPortal extends Component
             }
             $extra['ketersediaan'] = $avail;
             $extra['ipk'] = $ipkVal;
-            $extra['minat'] = implode(', ', $interests);
             $extra['tautan'] = implode(', ', $links);
 
             $updateData = [
@@ -929,12 +1010,15 @@ class StudentPortal extends Component
             ];
             if (Schema::hasColumn('profil', 'ketersediaan')) $updateData['ketersediaan'] = $avail;
             if (Schema::hasColumn('profil', 'ipk')) $updateData['ipk'] = $ipkVal;
-            if (Schema::hasColumn('profil', 'minat')) $updateData['minat'] = implode(', ', $interests);
             if (Schema::hasColumn('profil', 'tautan')) $updateData['tautan'] = implode(', ', $links);
 
             DB::transaction(function () use ($userId, $newAvatarRelativePath, $profil, $updateData) {
                 if ($newAvatarRelativePath !== null) {
                     DB::table('users')->where('id', $userId)->update(['foto_profil' => $newAvatarRelativePath]);
+                }
+
+                if (!empty($this->editProdi)) {
+                    DB::table('mahasiswa')->where('id', $userId)->update(['jurusan' => $this->editProdi]);
                 }
 
                 if ($profil) {
@@ -1144,19 +1228,6 @@ class StudentPortal extends Component
 
         $competitions = collect();
         $urgentCompetitions = collect();
-        $sawProject = $projects->firstWhere('id', $this->sawProjectId) ?? $projects->first();
-        $candidates = $allStudents
-            ->reject(fn (Student $student) => $student->id === (int) $studentId)
-            ->values();
-        $recommendations = $sawProject
-            ? SawCalculationService::rankCandidates($candidates, $sawProject, $this->customSawWeights)
-            : [];
-        $breakdownData = null;
-        if ($this->breakdownCandidateId && $sawProject) {
-            $breakdownData = collect($recommendations)->first(
-                fn (array $item) => (string) $item['student']->id === $this->breakdownCandidateId,
-            );
-        }
 
         $myInitiated = $studentId
             ? $projects->where('pembuat_id', (int) $studentId)->values()
@@ -1170,6 +1241,60 @@ class StudentPortal extends Component
             ->whereIn('id', $myJoinedIds)
             ->where('pembuat_id', '!=', (int) $studentId)
             ->values();
+
+        // Tentukan sawProject hanya dari proyek inisiasi pengguna
+        $sawProject = null;
+        if ($myInitiated->isNotEmpty()) {
+            if (!empty($this->sawProjectId)) {
+                $sawProject = $myInitiated->firstWhere('id', (int) $this->sawProjectId);
+            }
+            if (!$sawProject) {
+                $sawProject = $myInitiated->first();
+                $this->sawProjectId = (string) $sawProject->id;
+            }
+        } else {
+            $this->sawProjectId = '';
+        }
+
+        // HANYA hitung rekomendasi SAW jika user sedang membuka tab 'recommendations' DAN memiliki proyek
+        $recommendations = [];
+        $breakdownData = null;
+        if ($this->activeTab === 'recommendations' && $sawProject) {
+            $acceptedMemberIds = JoinRequest::where('proyek_id', $sawProject->id)
+                ->whereIn('status', ['diterima', 'accepted'])
+                ->pluck('user_id')
+                ->map(fn($id) => (int) $id)
+                ->toArray();
+
+            $pendingInvitedIds = JoinRequest::where('proyek_id', $sawProject->id)
+                ->where('jenis_pengajuan', 'undangan')
+                ->whereIn('status', ['menunggu', 'pending'])
+                ->pluck('user_id')
+                ->map(fn($id) => (int) $id)
+                ->toArray();
+
+            $excludedIds = array_unique(array_merge(
+                [(int) $sawProject->pembuat_id, (int) $studentId],
+                $acceptedMemberIds,
+                $pendingInvitedIds
+            ));
+
+            $candidates = $allStudents
+                ->reject(fn (Student $student) => in_array((int) $student->id, $excludedIds, true))
+                ->values();
+
+            $activeWeights = !empty($this->customSawWeights)
+                ? $this->customSawWeights
+                : SawCalculationService::getPresetWeights($sawProject->preset_rekomendasi ?? 'Standar Berimbang');
+
+            $recommendations = SawCalculationService::rankCandidates($candidates, $sawProject, $activeWeights);
+
+            if ($this->breakdownCandidateId) {
+                $breakdownData = collect($recommendations)->first(
+                    fn (array $item) => (string) $item['student']->id === (string) $this->breakdownCandidateId,
+                );
+            }
+        }
 
         $rankedProjects = $currentStudent
             ? collect(SawCalculationService::rankProjectsForStudent($currentStudent, $discoveryProjects))->pluck('project')

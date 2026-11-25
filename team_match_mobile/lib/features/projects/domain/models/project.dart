@@ -80,6 +80,8 @@ class Project {
   final DateTime? deadline;
   final ProjectStatus status;
   final Map<String, double>? criteriaWeights;
+  final String? preset;
+  String? get presetRekomendasi => preset;
   final int likesCount;
   final Map<String, int>? skillSlots;
   final String? posterUrl;
@@ -108,6 +110,7 @@ class Project {
     this.deadline,
     this.status = ProjectStatus.open,
     this.criteriaWeights,
+    this.preset,
     this.likesCount = 0,
     this.skillSlots,
     this.posterUrl,
@@ -258,6 +261,15 @@ class Project {
       projectStatus = ProjectStatus.closed;
     }
 
+    Map<String, double>? criteriaWeights;
+    if (json['criteria_weights'] is Map) {
+      criteriaWeights = (json['criteria_weights'] as Map).map(
+        (k, v) => MapEntry(k.toString(), double.tryParse(v.toString()) ?? 0.0),
+      );
+    }
+    final presetName = json['preset_rekomendasi']?.toString() ??
+        json['preset']?.toString();
+
     return Project(
       id: json['id'].toString(),
       ownerId: json['pembuat_id'].toString(),
@@ -270,6 +282,8 @@ class Project {
       memberSlots: memberSlots,
       filledSlots: filledSlots,
       status: projectStatus,
+      criteriaWeights: criteriaWeights,
+      preset: presetName,
       skillSlots: skillSlots,
       members: members,
       createdAt: createdAt,
@@ -299,6 +313,8 @@ class Project {
       'deadline': deadline?.toIso8601String(),
       'status': status.name,
       'criteria_weights': criteriaWeights,
+      if (preset != null) 'preset': preset,
+      if (preset != null) 'preset_rekomendasi': preset,
       'likes_count': likesCount,
       'skill_slots': skillSlots,
       'poster_url': posterUrl,
@@ -338,6 +354,7 @@ class Project {
               ),
             )
           : null,
+      preset: json['preset'] as String? ?? json['preset_rekomendasi'] as String?,
       likesCount: json['likes_count'] as int? ?? 0,
       skillSlots: json['skill_slots'] != null
           ? Map<String, int>.from(
@@ -378,6 +395,7 @@ class Project {
     DateTime? deadline,
     ProjectStatus? status,
     Map<String, double>? criteriaWeights,
+    String? preset,
     int? likesCount,
     Map<String, int>? skillSlots,
     String? posterUrl,
@@ -406,6 +424,7 @@ class Project {
       deadline: deadline ?? this.deadline,
       status: status ?? this.status,
       criteriaWeights: criteriaWeights ?? this.criteriaWeights,
+      preset: preset ?? this.preset,
       likesCount: likesCount ?? this.likesCount,
       skillSlots: skillSlots ?? this.skillSlots,
       posterUrl: posterUrl ?? this.posterUrl,

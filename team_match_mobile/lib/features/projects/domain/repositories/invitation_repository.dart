@@ -9,4 +9,5 @@ abstract class InvitationRepository {
     String? declineReason,
   });
   Future<ProjectInvitation> createInvitation(ProjectInvitation invitation);
+  Future<bool> cancelInvitation(String invitationId);
 }

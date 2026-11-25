@@ -290,6 +290,12 @@ Route::post('/login', function (Request $request) {
     $mhs = DB::table('mahasiswa')->where('id', $user->id)->first();
     $profil = DB::table('profil')->where('user_id', $user->id)->first();
 
+    $loginHost = request()?->getSchemeAndHttpHost() ?: url('/');
+    if (($loginHost === 'http://localhost' || $loginHost === 'http://127.0.0.1') && config('app.env') === 'local') {
+        $loginHost = 'http://127.0.0.1:8000';
+    }
+    $loginAvatar = $user->foto_profil ? (str_starts_with($user->foto_profil, 'http') ? $user->foto_profil : rtrim($loginHost, '/') . '/' . ltrim($user->foto_profil, '/')) : null;
+
     return response()->json([
         'success' => true,
         'data' => [
@@ -297,7 +303,8 @@ Route::post('/login', function (Request $request) {
             'nama' => $user->nama,
             'email' => $user->email,
             'status' => $user->status,
-            'foto_profil' => $user->foto_profil,
+            'foto_profil' => $loginAvatar ?: $user->foto_profil,
+            'avatar_url' => $loginAvatar,
             'nim' => $mhs ? $mhs->nim : null,
             'jurusan' => $mhs ? $mhs->jurusan : null,
             'angkatan' => $mhs ? $mhs->angkatan : null,
@@ -356,6 +363,9 @@ if (!function_exists('getAdaptiveProfileData')) {
         }
 
         $host = request()?->getSchemeAndHttpHost() ?: url('/');
+        if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+            $host = 'http://127.0.0.1:8000';
+        }
         $avatarUrl = null;
         if (!empty($fotoProfil)) {
             if (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://')) {
@@ -462,8 +472,8 @@ if (!function_exists('getAdaptiveProfileData')) {
             'nama' => $user ? $user->nama : '',
             'full_name' => $user ? $user->nama : '',
             'email' => $user ? $user->email : '',
-            'jurusan' => $mhs ? $mhs->jurusan : 'Teknik Informatika',
-            'study_program' => $mhs ? $mhs->jurusan : 'Teknik Informatika',
+            'jurusan' => $mhs ? $mhs->jurusan : 'TRPL',
+            'study_program' => $mhs ? $mhs->jurusan : 'TRPL',
             'angkatan' => (int) ($mhs && $mhs->angkatan ? $mhs->angkatan : 2024),
             'cohort_year' => (int) ($mhs && $mhs->angkatan ? $mhs->angkatan : 2024),
             'foto_profil' => $avatarUrl ?: $fotoProfil,
@@ -560,6 +570,8 @@ Route::match(['post', 'put'], '/mahasiswa/{id}', function (Request $request, $id
 
     $validator = Validator::make($request->all(), [
         'bio' => 'nullable|string',
+        'jurusan' => 'nullable|string|max:100',
+        'study_program' => 'nullable|string|max:100',
         'keahlian' => 'nullable',
         'skills' => 'nullable',
         'minat' => 'nullable',
@@ -583,13 +595,35 @@ Route::match(['post', 'put'], '/mahasiswa/{id}', function (Request $request, $id
         ], 422);
     }
 
-    // 1. Keahlian
-    $skills = $request->input('skills') ?? $request->input('keahlian');
-    $skillsStr = is_array($skills) ? implode(', ', array_filter(array_map('trim', $skills))) : (string) ($skills ?? '');
+    // 0. Program Studi / Jurusan
+    $jurusan = $request->input('jurusan') ?? $request->input('study_program');
+    if (!empty($jurusan)) {
+        $jurusan = trim((string) $jurusan);
+        $mhsExists = DB::table('mahasiswa')->where('id', $id)->first();
+        if ($mhsExists) {
+            DB::table('mahasiswa')->where('id', $id)->update(['jurusan' => $jurusan]);
+        } else {
+            DB::table('mahasiswa')->insert([
+                'id' => $id,
+                'jurusan' => $jurusan,
+                'nim' => $user->email ? explode('@', $user->email)[0] : '220101001',
+                'angkatan' => 2024,
+            ]);
+        }
+    }
 
-    // 2. Minat Topik
-    $interests = $request->input('interests') ?? $request->input('minat');
-    $interestsStr = is_array($interests) ? implode(', ', array_filter(array_map('trim', $interests))) : (string) ($interests ?? '');
+    // 1. Keahlian (Skills)
+    $skills = $request->input('skills') ?? $request->input('keahlian');
+    $skillsArray = is_array($skills) ? $skills : array_filter(array_map('trim', explode(',', (string) ($skills ?? ''))));
+    $skillsStr = implode(', ', array_unique(array_filter(array_map('trim', $skillsArray))));
+
+    // 2. Minat Topik (Hanya diperbarui jika ada pada request agar data lama tidak hilang)
+    $interestsStr = null;
+    if ($request->has('interests') || $request->has('minat')) {
+        $interests = $request->input('interests') ?? $request->input('minat');
+        $interestsArray = is_array($interests) ? $interests : array_filter(array_map('trim', explode(',', (string) ($interests ?? ''))));
+        $interestsStr = implode(', ', array_unique(array_filter(array_map('trim', $interestsArray))));
+    }
 
     // 3. Ketersediaan Waktu (tersedia, terbatas, sibuk)
     $avail = strtolower($request->input('ketersediaan') ?? $request->input('availability') ?? 'tersedia');
@@ -628,7 +662,9 @@ Route::match(['post', 'put'], '/mahasiswa/{id}', function (Request $request, $id
     }
     $extra['ketersediaan'] = $avail;
     $extra['ipk'] = $ipkVal;
-    $extra['minat'] = $interestsStr;
+    if ($interestsStr !== null) {
+        $extra['minat'] = $interestsStr;
+    }
     $extra['tautan'] = $linksStr;
 
     if ($request->has('saved_projects')) {
@@ -654,7 +690,9 @@ Route::match(['post', 'put'], '/mahasiswa/{id}', function (Request $request, $id
 
     if (Schema::hasColumn('profil', 'ketersediaan')) $updateData['ketersediaan'] = $avail;
     if (Schema::hasColumn('profil', 'ipk')) $updateData['ipk'] = $ipkVal;
-    if (Schema::hasColumn('profil', 'minat')) $updateData['minat'] = $interestsStr;
+    if ($interestsStr !== null && Schema::hasColumn('profil', 'minat')) {
+        $updateData['minat'] = $interestsStr;
+    }
     if (Schema::hasColumn('profil', 'tautan')) $updateData['tautan'] = $linksStr;
 
     if ($profil) {
@@ -733,6 +771,9 @@ Route::post('/mahasiswa/{id}/avatar', function (Request $request, $id) {
     }
 
     $host = request()?->getSchemeAndHttpHost() ?: url('/');
+    if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+        $host = 'http://127.0.0.1:8000';
+    }
     $fullAvatarUrl = rtrim($host, '/') . '/' . ltrim($relativePath, '/');
 
     return response()->json([
@@ -1106,6 +1147,12 @@ Route::get('/proyek', function () {
     if ($hasMemberSlots) {
         $selectCols[] = 'p.member_slots';
     }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'jurusan')) {
+        $selectCols[] = 'p.jurusan as prodi_proyek';
+    }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'preset_rekomendasi')) {
+        $selectCols[] = 'p.preset_rekomendasi';
+    }
 
     $projects = $query->select($selectCols)
         ->orderByDesc('p.tanggal_buat')
@@ -1184,6 +1231,13 @@ Route::get('/proyek', function () {
         })->values()->all();
 
         $data = (array) $p;
+        $prodiVal = $p->prodi_proyek ?? $p->jurusan_pembuat ?? 'TRPL';
+        $data['jurusan'] = $prodiVal;
+        $data['prodi'] = $prodiVal;
+        $data['program_studi'] = $prodiVal;
+        $data['target_programs'] = [$prodiVal];
+        $data['preset'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
+        $data['preset_rekomendasi'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
         $data['member_slots'] = $memberSlots;
         $data['filled_slots'] = $filledSlots;
         $data['remaining_slots'] = $remainingSlots;
@@ -1223,6 +1277,12 @@ Route::get('/proyek/{id}', function ($id) {
     ];
     if ($hasMemberSlots) {
         $selectCols[] = 'p.member_slots';
+    }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'jurusan')) {
+        $selectCols[] = 'p.jurusan as prodi_proyek';
+    }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'preset_rekomendasi')) {
+        $selectCols[] = 'p.preset_rekomendasi';
     }
 
     $p = DB::table('proyek as p')
@@ -1291,6 +1351,13 @@ Route::get('/proyek/{id}', function ($id) {
     })->values()->all();
 
     $data = (array) $p;
+    $prodiVal = $p->prodi_proyek ?? $p->jurusan_pembuat ?? 'TRPL';
+    $data['jurusan'] = $prodiVal;
+    $data['prodi'] = $prodiVal;
+    $data['program_studi'] = $prodiVal;
+    $data['target_programs'] = [$prodiVal];
+    $data['preset'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
+    $data['preset_rekomendasi'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
     $data['member_slots'] = $memberSlots;
     $data['filled_slots'] = $filledSlots;
     $data['remaining_slots'] = $remainingSlots;

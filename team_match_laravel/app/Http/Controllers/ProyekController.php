@@ -17,6 +17,16 @@ class ProyekController extends Controller
             'deskripsi' => 'nullable|string',
             'member_slots' => 'nullable|integer|min:1',
             'required_skills' => 'nullable',
+            'target_cohort' => 'nullable',
+            'target_cohorts' => 'nullable',
+            'angkatan' => 'nullable',
+            'target_programs' => 'nullable',
+            'jurusan' => 'nullable|string|max:50',
+            'prodi' => 'nullable|string|max:50',
+            'program_studi' => 'nullable|string|max:50',
+            'preset_rekomendasi' => 'nullable|string',
+            'preset' => 'nullable|string',
+            'criteria_weights' => 'nullable',
         ]);
 
         if ($validator->fails()) {
@@ -26,6 +36,12 @@ class ProyekController extends Controller
                 'errors' => $validator->errors(),
             ], 422);
         }
+
+        $rawProdi = $request->input('jurusan') ?? $request->input('prodi') ?? $request->input('program_studi') ?? $request->input('target_programs');
+        if (is_array($rawProdi)) {
+            $rawProdi = !empty($rawProdi) ? $rawProdi[0] : null;
+        }
+        $selectedProdi = !empty($rawProdi) ? strtoupper(trim((string) $rawProdi)) : null;
 
         $insertData = [
             'pembuat_id' => $request->pembuat_id,
@@ -37,6 +53,20 @@ class ProyekController extends Controller
         ];
         if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'member_slots')) {
             $insertData['member_slots'] = (int) ($request->input('member_slots') ?: 4);
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'jurusan') && !empty($selectedProdi)) {
+            $insertData['jurusan'] = $selectedProdi;
+        }
+
+        $preset = $request->input('preset_rekomendasi') ?? $request->input('preset') ?? 'Standar Berimbang';
+        $presetNorm = match (strtolower(trim((string) $preset))) {
+            'akademik', 'fokus akademik' => 'Fokus Akademik',
+            'portofolio', 'fokus portofolio' => 'Fokus Portofolio',
+            'keahlian', 'fokus keahlian' => 'Fokus Keahlian',
+            default => 'Standar Berimbang',
+        };
+        if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'preset_rekomendasi')) {
+            $insertData['preset_rekomendasi'] = $presetNorm;
         }
 
         $id = DB::table('proyek')->insertGetId($insertData, 'id');
@@ -109,11 +139,17 @@ class ProyekController extends Controller
                 'm.angkatan as angkatan_pembuat',
                 'pr.bio as bio_pembuat',
                 'pr.keahlian as keahlian_pembuat',
-                'k.nama_kategori'
+                'k.nama_kategori',
+                'p.jurusan as prodi_proyek'
             )
             ->first();
 
+        $prodiValue = $proyek->prodi_proyek ?? $proyek->jurusan_pembuat ?? 'TRPL';
         $data = (array) $proyek;
+        $data['jurusan'] = $prodiValue;
+        $data['prodi'] = $prodiValue;
+        $data['program_studi'] = $prodiValue;
+        $data['target_programs'] = [$prodiValue];
         $data['member_slots'] = $memberSlots;
         $data['filled_slots'] = 0;
         $data['remaining_slots'] = $memberSlots;
@@ -121,6 +157,8 @@ class ProyekController extends Controller
         $data['required_skills'] = !empty($skills) ? array_values($skills) : ['Anggota Tim'];
         $data['skill_slots'] = $skillSlotsMap;
         $data['members'] = [];
+        $data['preset'] = $presetNorm;
+        $data['preset_rekomendasi'] = $presetNorm;
 
         return response()->json([
             'success' => true,

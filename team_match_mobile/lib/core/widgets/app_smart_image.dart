@@ -26,9 +26,8 @@ class AppImageHelper {
     final trimmed = source.trim();
     if (trimmed.startsWith('blob:')) return null;
 
-    final resolved = resolveImageUrl(trimmed);
-    if (resolved != null && isNetworkSource(resolved)) {
-      return NetworkImage(resolved);
+    if (trimmed.startsWith('assets/')) {
+      return AssetImage(trimmed);
     }
 
     if (!kIsWeb) {
@@ -37,10 +36,14 @@ class AppImageHelper {
         if (file.existsSync()) {
           return FileImage(file);
         }
-      } catch (_) {
-        return null;
-      }
+      } catch (_) {}
     }
+
+    final resolved = resolveImageUrl(trimmed);
+    if (resolved != null && isNetworkSource(resolved)) {
+      return NetworkImage(resolved);
+    }
+
     return null;
   }
 }

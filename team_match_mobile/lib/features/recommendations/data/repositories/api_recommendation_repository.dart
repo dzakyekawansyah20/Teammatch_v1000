@@ -10,10 +10,13 @@ class ApiRecommendationRepository implements RecommendationRepository {
   Future<List<Recommendation>> getRecommendationsForProject({
     required Project project,
     required List<StudentProfile> allCandidates,
+    String? preset,
   }) async {
     try {
+      final queryParam =
+          preset != null ? '?preset=${Uri.encodeComponent(preset)}' : '';
       final res = await ApiService.get(
-        '/recommendations/candidates/${project.id}',
+        '/recommendations/candidates/${project.id}$queryParam',
       );
       final List<dynamic> list = res['data'] ?? [];
       if (list.isNotEmpty) {
@@ -31,9 +34,23 @@ class ApiRecommendationRepository implements RecommendationRepository {
         .where((c) => c.id != project.ownerId)
         .toList();
 
+    List<CriterionConfig>? customCriteria;
+    if (preset != null && SawEngine.defaultWeightPresets.containsKey(preset)) {
+      final weights = SawEngine.defaultWeightPresets[preset]!;
+      customCriteria = SawEngine.defaultCriteria.map((c) {
+        return CriterionConfig(
+          key: c.key,
+          label: c.label,
+          weight: weights[c.key] ?? c.weight,
+          type: c.type,
+        );
+      }).toList();
+    }
+
     return SawEngine.rankCandidates(
       candidates: eligibleCandidates,
       project: project,
+      criteria: customCriteria ?? SawEngine.defaultCriteria,
     );
   }
 }

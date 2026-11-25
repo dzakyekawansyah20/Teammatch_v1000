@@ -47,11 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       setState(() {});
     });
-  }
 
-  @override
-  void initState() {
-    super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && context.read<AuthProvider>().isAuthenticated) {
         Navigator.of(context).pushReplacementNamed(AppRoutes.mainShell);

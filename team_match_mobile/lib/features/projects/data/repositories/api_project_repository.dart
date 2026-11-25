@@ -86,6 +86,12 @@ class ApiProjectRepository implements ProjectRepository {
       'deskripsi': project.description,
       'member_slots': project.memberSlots,
       'required_skills': project.requiredSkills,
+      if (project.criteriaWeights != null)
+        'criteria_weights': project.criteriaWeights,
+      if (project.preset != null)
+        'preset_rekomendasi': project.preset,
+      if (project.targetPrograms.isNotEmpty)
+        'jurusan': project.targetPrograms.first,
     });
 
     if (response['success'] != true) {

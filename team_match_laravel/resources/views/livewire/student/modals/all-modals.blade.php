@@ -222,6 +222,16 @@
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
+                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Program Studi:</label>
+                        <select wire:model="formProdi" required class="input-field" style="height: 40px;">
+                            <option value="TRPL">TRPL</option>
+                            <option value="TRI">TRI</option>
+                            <option value="TRE">TRE</option>
+                            <option value="MI">MI</option>
+                        </select>
+                    </div>
+
+                    <div>
                         <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Kategori Bidang:</label>
                         <select wire:model="formCategory" class="input-field" style="height: 40px;">
                             <option value="">-- Pilih Kategori --</option>
@@ -240,23 +250,23 @@
                             @endif
                         </select>
                     </div>
-
-                    <div>
-                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Batas Pendaftaran (Deadline):</label>
-                        <input type="date" wire:model="formDeadline" required class="input-field" style="height: 40px;" />
-                    </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
-                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Total Kuota Anggota (Tim):</label>
-                        <input type="number" wire:model="formMemberSlots" min="2" max="6" class="input-field" style="height: 40px;" />
+                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Batas Pendaftaran (Deadline):</label>
+                        <input type="date" wire:model="formDeadline" required class="input-field" style="height: 40px;" />
                     </div>
 
                     <div>
-                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">URL Gambar Pamflet/Poster:</label>
-                        <input type="text" wire:model="formPosterUrl" placeholder="https://..." class="input-field" style="height: 40px;" />
+                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Total Kuota Anggota (Tim):</label>
+                        <input type="number" wire:model="formMemberSlots" min="2" max="6" class="input-field" style="height: 40px;" />
                     </div>
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">URL Gambar Pamflet/Poster (Opsional):</label>
+                    <input type="text" wire:model="formPosterUrl" placeholder="https://..." class="input-field" style="height: 40px;" />
                 </div>
 
                 <!-- Suggested Skills -->
@@ -282,6 +292,85 @@
                 <div>
                     <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Deskripsi Proyek & Luaran yang Diharapkan:</label>
                     <textarea wire:model="formDescription" required rows="3" class="textarea-field" placeholder="Ceritakan tujuan proyek, teknologi yang dipakai, dan pembagian tugas dalam tim..."></textarea>
+                </div>
+
+                <!-- ========================================================
+                     PENGATURAN REKOMENDASI ANGGOTA (METODE SPK SAW)
+                     ======================================================== -->
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; margin-top: 4px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <div>
+                            <label style="font-size: 13px; font-weight: 800; color: #1E293B; display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
+                                <i data-lucide="sliders" style="width: 16px; height: 16px; color: #2563EB;"></i>
+                                Pengaturan Rekomendasi Anggota
+                            </label>
+                            <span style="font-size: 11.5px; color: #64748B;">
+                                Tentukan prioritas kriteria penilaian rekomendasi anggota tim (SPK SAW)
+                            </span>
+                        </div>
+                        <span style="display: inline-block; padding: 4px 10px; font-size: 11px; font-weight: 800; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px;">
+                            Total Bobot: 100%
+                        </span>
+                    </div>
+
+                    <!-- Dropdown & 4 Pilihan Kartu Preset -->
+                    <div style="margin-bottom: 12px;">
+                        <label style="font-size: 11.5px; font-weight: 700; color: #475569; display: block; margin-bottom: 6px;">
+                            Pilihan Preset Rekomendasi:
+                        </label>
+                        <select wire:model.live="formPreset" class="input-field" style="height: 38px; margin-bottom: 10px; font-weight: 600;">
+                            @foreach(\App\Services\SawCalculationService::PRESETS as $presetName => $presetInfo)
+                                <option value="{{ $presetName }}">{{ $presetName }} — {{ $presetInfo['desc'] }}</option>
+                            @endforeach
+                        </select>
+
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                            @foreach(\App\Services\SawCalculationService::PRESETS as $presetName => $presetInfo)
+                                @php
+                                    $isSelected = (\App\Services\SawCalculationService::normalizePresetName($formPreset) === $presetName);
+                                @endphp
+                                <div
+                                    wire:click="$set('formPreset', '{{ $presetName }}')"
+                                    style="padding: 10px 12px; border-radius: 8px; cursor: pointer; transition: all 0.2s ease; border: 2px solid {{ $isSelected ? '#2563EB' : '#E2E8F0' }}; background: {{ $isSelected ? '#EFF6FF' : '#FFFFFF' }};"
+                                >
+                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px;">
+                                        <span style="font-size: 12px; font-weight: 800; color: {{ $isSelected ? '#1D4ED8' : '#1E293B' }};">
+                                            {{ $presetName }}
+                                        </span>
+                                        @if($isSelected)
+                                            <span style="font-size: 9.5px; font-weight: 800; color: #FFFFFF; background: #2563EB; padding: 1px 6px; border-radius: 4px;">Aktif</span>
+                                        @endif
+                                    </div>
+                                    <p style="font-size: 10.5px; color: #64748B; margin: 0; line-height: 1.35;">
+                                        {{ $presetInfo['desc'] }}
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <!-- Rincian 5 Kriteria Bobot -->
+                    @php
+                        $presetDetails = \App\Services\SawCalculationService::getPresetDetails($formPreset);
+                    @endphp
+                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-size: 11px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.5px;">
+                                Rincian 5 Kriteria Bobot ({{ $presetDetails['name'] }}):
+                            </span>
+                            <span style="font-size: 11px; font-weight: 800; color: #047857;">
+                                Total Bobot — 100%
+                            </span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center;">
+                            @foreach($presetDetails['percentages'] as $criterionName => $weightPct)
+                                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 2px;">
+                                    <div style="font-size: 14px; font-weight: 900; color: #1E293B;">{{ $weightPct }}%</div>
+                                    <div style="font-size: 10px; font-weight: 600; color: #64748B; margin-top: 2px;">{{ $criterionName }}</div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; border-top: 1px solid var(--color-border); padding-top: 16px;">
@@ -348,12 +437,11 @@
                     <tbody>
                         @php
                             $critInfo = [
-                                'skill_match' => 'C1: Kecocokan Keahlian (Skill)',
-                                'interest_match' => 'C2: Kecocokan Minat / Topik',
-                                'study_program_match' => 'C3: Kesesuaian Program Studi',
-                                'availability' => 'C4: Ketersediaan Waktu (Komitmen)',
-                                'experience' => 'C5: Pengalaman & Portofolio',
-                                'gpa' => 'C6: Prestasi Akademik (IPK)',
+                                'skill_match' => 'C1: Skill (Kesesuaian Keahlian)',
+                                'study_program_match' => 'C2: Program Studi',
+                                'availability' => 'C3: Ketersediaan Waktu',
+                                'experience' => 'C4: Portofolio',
+                                'gpa' => 'C5: IPK',
                             ];
                         @endphp
                         @foreach($critInfo as $key => $label)
@@ -528,6 +616,7 @@
                     </div>
                 </div>
 
+                @if(!empty($cand->interests))
                 <div style="margin-bottom: 20px;">
                     <h5 style="font-size: 12.5px; font-weight: 800; margin-bottom: 6px;">Minat Topik:</h5>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
@@ -536,6 +625,7 @@
                         @endforeach
                     </div>
                 </div>
+                @endif
 
                 <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 16px;">
                     <button
@@ -604,6 +694,16 @@
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
+                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Program Studi:</label>
+                        <select wire:model="editProdi" required class="input-field" style="height: 38px;">
+                            <option value="TRPL">TRPL</option>
+                            <option value="TRI">TRI</option>
+                            <option value="TRE">TRE</option>
+                            <option value="MI">MI</option>
+                        </select>
+                    </div>
+
+                    <div>
                         <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Status Ketersediaan Waktu:</label>
                         <select wire:model="editAvailability" class="input-field" style="height: 38px;">
                             <option value="tersedia">Tersedia (Siap Kolaborasi)</option>
@@ -611,24 +711,56 @@
                             <option value="sibuk">Sibuk (Fokus Proyek Lain)</option>
                         </select>
                     </div>
+                </div>
 
-                    <div>
-                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">IPK Terakhir (Skala 4.00):</label>
-                        <input type="number" wire:model="editGpa" step="0.01" min="0.00" max="4.00" class="input-field" style="height: 38px;" placeholder="Contoh: 3.85" />
-                        @error('editGpa')
-                            <div style="font-size: 11px; color: #DC2626; font-weight: 600; margin-top: 2px;">{{ $message }}</div>
-                        @enderror
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">IPK Terakhir (Skala 0.00 - 4.00, Interval 0.01):</label>
+                    <select wire:model="editGpa" class="input-field" style="height: 38px;">
+                        @for($g = 400; $g >= 0; $g--)
+                            @php $valStr = number_format($g / 100, 2, '.', ''); @endphp
+                            <option value="{{ $valStr }}">{{ $valStr }}</option>
+                        @endfor
+                    </select>
+                    @error('editGpa')
+                        <div style="font-size: 11px; color: #DC2626; font-weight: 600; margin-top: 2px;">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <!-- Keahlian Utama (Multi-select) -->
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">
+                        Keahlian Utama (Pilih dari 9 Keahlian Resmi):
+                    </label>
+                    
+                    {{-- Selected Skills Chips --}}
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; min-height: 28px;">
+                        @forelse($editSkills as $skill)
+                            <span class="badge badge-primary" style="font-size: 11.5px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px;">
+                                {{ $skill }}
+                                <button type="button" wire:click="removeEditSkill('{{ $skill }}')" style="background: none; border: none; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; padding: 0;">
+                                    &times;
+                                </button>
+                            </span>
+                        @empty
+                            <span style="font-size: 11.5px; color: var(--color-text-muted); font-style: italic;">
+                                Belum ada keahlian yang dipilih. Silakan klik pilihan di bawah.
+                            </span>
+                        @endforelse
                     </div>
-                </div>
 
-                <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Keahlian Utama (Pisahkan koma):</label>
-                    <input type="text" wire:model="editSkillsInput" class="input-field" style="height: 38px;" placeholder="Flutter, Laravel, Python, UI/UX, PostgreSQL..." />
-                </div>
-
-                <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Minat Topik & Riset (Pisahkan koma):</label>
-                    <input type="text" wire:model="editInterestsInput" class="input-field" style="height: 38px;" placeholder="Mobile App, Artificial Intelligence, IoT, Healthcare, EdTech..." />
+                    {{-- 9 Official Skills Selector --}}
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #F8FAFC; border: 1px solid var(--color-border); border-radius: 8px;">
+                        @foreach($officialSkills as $optSkill)
+                            @php $isSelected = in_array($optSkill, $editSkills); @endphp
+                            <button
+                                type="button"
+                                wire:click="toggleEditSkill('{{ $optSkill }}')"
+                                style="font-size: 11px; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.15s ease; {{ $isSelected ? 'background: var(--color-primary); color: #FFF; border: 1px solid var(--color-primary);' : 'background: #FFF; color: var(--color-text-primary); border: 1px solid var(--color-border);' }}"
+                            >
+                                {{ $isSelected ? '✓ ' : '+ ' }}{{ $optSkill }}
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
 
                 <div>

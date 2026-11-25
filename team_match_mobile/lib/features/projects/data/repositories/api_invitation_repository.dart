@@ -208,4 +208,13 @@ class ApiInvitationRepository implements InvitationRepository {
       return invitation;
     }
   }
+
+  @override
+  Future<bool> cancelInvitation(String invitationId) async {
+    try {
+      await ApiService.delete('/invitations/$invitationId');
+    } catch (_) {}
+    _fallback.removeWhere((inv) => inv.id == invitationId);
+    return true;
+  }
 }

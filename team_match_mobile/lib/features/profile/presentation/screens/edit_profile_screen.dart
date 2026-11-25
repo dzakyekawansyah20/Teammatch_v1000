@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -28,38 +29,68 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _bioController;
-  late TextEditingController _gpaController;
+  late String _studyProgram;
+  late double _selectedGpa;
   late String _availability;
   String? _avatarUrl;
 
   late List<String> _skills;
-  late List<String> _interests;
   late List<String> _portfolioLinks;
   late List<PortfolioItem> _portfolioItems;
 
-  final _skillInputController = TextEditingController();
-  final _interestInputController = TextEditingController();
   final _portfolioInputController = TextEditingController();
 
   bool _isSaving = false;
 
-  final List<String> _availabilityOptions = const [
-    'Tersedia',
-    'Terbatas',
-    'Sibuk',
-  ];
+  static final List<double> _gpaOptions = List.generate(
+    401,
+    (i) => double.parse((i * 0.01).toStringAsFixed(2)),
+  );
+
+  static String _resolveStudyProgram(String? current) {
+    if (current == null || current.isEmpty) return AppConstants.studyPrograms.first;
+    if (AppConstants.studyPrograms.contains(current)) return current;
+
+    final upper = current.toUpperCase();
+    if (upper.contains('INFORMATIKA') ||
+        upper.contains('REKAYASA PERANGKAT LUNAK') ||
+        upper == 'TI') {
+      return 'TRPL';
+    }
+    if (upper.contains('INTERNET') ||
+        upper.contains('JARINGAN') ||
+        upper.contains('TELEKOMUNIKASI')) {
+      return 'TRI';
+    }
+    if (upper.contains('ELEKTRONIKA') ||
+        upper.contains('KOMPUTER') ||
+        upper.contains('ELEKTRO')) {
+      return 'TRE';
+    }
+    if (upper.contains('MANAJEMEN') ||
+        upper.contains('SISTEM INFORMASI') ||
+        upper.contains('DKV')) {
+      return 'MI';
+    }
+    return AppConstants.studyPrograms.first;
+  }
 
   @override
   void initState() {
     super.initState();
     _bioController = TextEditingController(text: widget.profile.bio);
-    _gpaController = TextEditingController(
-      text: widget.profile.gpa.toStringAsFixed(2),
-    );
-    _availability = widget.profile.availability;
+
+    _studyProgram = _resolveStudyProgram(widget.profile.studyProgram);
+
+    final clampedGpa = widget.profile.gpa.clamp(0.0, 4.0);
+    _selectedGpa = double.parse(clampedGpa.toStringAsFixed(2));
+
+    _availability = AppConstants.availabilityOptions.contains(widget.profile.availability)
+        ? widget.profile.availability
+        : AppConstants.availabilityOptions.first;
+
     _avatarUrl = widget.profile.avatarUrl;
     _skills = List.from(widget.profile.skills);
-    _interests = List.from(widget.profile.interests);
     _portfolioLinks = List.from(widget.profile.portfolioLinks);
     _portfolioItems = List.from(widget.profile.portfolioItems);
   }
@@ -67,9 +98,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void dispose() {
     _bioController.dispose();
-    _gpaController.dispose();
-    _skillInputController.dispose();
-    _interestInputController.dispose();
     _portfolioInputController.dispose();
     super.dispose();
   }
@@ -308,24 +336,114 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  void _addSkill() {
-    final text = _skillInputController.text.trim();
-    if (text.isNotEmpty && !_skills.contains(text)) {
-      setState(() {
-        _skills.add(text);
-        _skillInputController.clear();
-      });
-    }
-  }
-
-  void _addInterest() {
-    final text = _interestInputController.text.trim();
-    if (text.isNotEmpty && !_interests.contains(text)) {
-      setState(() {
-        _interests.add(text);
-        _interestInputController.clear();
-      });
-    }
+  void _openSkillMultiSelect() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.75,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 5,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Pilih Keahlian (Multi-select)',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const Text(
+                      'Pilih satu atau lebih keahlian resmi berikut:',
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: AppConstants.allowedSkills.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final skill = AppConstants.allowedSkills[index];
+                          final isSelected = _skills.contains(skill);
+                          return CheckboxListTile(
+                            key: Key('skill_checkbox_$skill'),
+                            value: isSelected,
+                            title: Text(
+                              skill,
+                              style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                              ),
+                            ),
+                            activeColor: AppColors.primary,
+                            dense: true,
+                            onChanged: (bool? checked) {
+                              setState(() {
+                                if (checked == true) {
+                                  if (!_skills.contains(skill)) {
+                                    _skills.add(skill);
+                                  }
+                                } else {
+                                  _skills.remove(skill);
+                                }
+                              });
+                              setModalState(() {});
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        label: 'Selesai (${_skills.length} Dipilih)',
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _openAddPortfolioDialog() {
@@ -368,15 +486,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() => _isSaving = true);
 
-    final parsedGpa =
-        double.tryParse(_gpaController.text.trim()) ?? widget.profile.gpa;
-
     final updated = widget.profile.copyWith(
       bio: _bioController.text.trim(),
-      gpa: parsedGpa,
+      studyProgram: _studyProgram,
+      gpa: _selectedGpa,
       availability: _availability,
       skills: _skills,
-      interests: _interests,
+      interests: widget.profile.interests,
       portfolioLinks: _portfolioLinks,
       portfolioItems: _portfolioItems,
       avatarUrl: _avatarUrl,
@@ -385,13 +501,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final profileProv = context.read<ProfileProvider>();
     final authProv = context.read<AuthProvider>();
 
-    final success = await profileProv.updateProfile(updated);
+    final savedProfile = await profileProv.updateProfile(updated);
 
     if (!mounted) return;
     setState(() => _isSaving = false);
 
-    if (success) {
-      authProv.updateCurrentProfile(updated);
+    if (savedProfile != null) {
+      authProv.updateCurrentProfile(savedProfile);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Profil berhasil diperbarui!'),
@@ -442,7 +558,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             _avatarUrl != null && _avatarUrl!.isNotEmpty
                             ? (err, st) {}
                             : null,
-                        child: (_avatarUrl == null || _avatarUrl!.isEmpty)
+                        child: (_avatarUrl == null ||
+                                _avatarUrl!.isEmpty ||
+                                AppImageHelper.getImageProvider(_avatarUrl) == null)
                             ? Text(
                                 widget.profile.fullName.isNotEmpty
                                     ? widget.profile.fullName[0]
@@ -498,7 +616,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 AppTextField(
                   label: 'Bio / Deskripsi Diri',
                   hint:
-                      'Ceritakan minat, keahlian, dan motivasi proyek Anda...',
+                      'Ceritakan keahlian dan motivasi proyek Anda...',
                   controller: _bioController,
                   maxLines: 4,
                   validator: (val) {
@@ -510,28 +628,72 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // IPK Field
-                AppTextField(
-                  label: 'Indeks Prestasi Kumulatif (IPK)',
-                  hint: 'Contoh: 3.75 (skala 0.00 - 4.00)',
-                  controller: _gpaController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                // Program Studi Dropdown
+                const Text(
+                  'Program Studi',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  key: const Key('dropdown_study_program'),
+                  value: _studyProgram,
+                  items: AppConstants.studyPrograms.map((prog) {
+                    return DropdownMenuItem<String>(
+                      value: prog,
+                      child: Text(prog),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _studyProgram = val);
+                  },
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.school_outlined),
+                    helperText: 'Pilih program studi resmi terdaftar',
+                  ),
+                  validator: (val) => val == null || val.isEmpty ? 'Program studi wajib dipilih' : null,
+                ),
+                const SizedBox(height: 20),
+
+                // IPK Dropdown (0.00 - 4.00, interval 0.01)
+                const Text(
+                  'Indeks Prestasi Kumulatif (IPK)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<double>(
+                  key: const Key('dropdown_gpa'),
+                  value: _selectedGpa,
+                  menuMaxHeight: 320,
+                  items: _gpaOptions.map((gpa) {
+                    return DropdownMenuItem<double>(
+                      value: gpa,
+                      child: Text(gpa.toStringAsFixed(2)),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedGpa = val);
+                  },
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.grade_outlined),
+                    helperText: 'Pilih nilai IPK (rentang 0.00 - 4.00, interval 0.01)',
                   ),
                   validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'IPK wajib diisi';
-                    }
-                    final numVal = double.tryParse(val.trim());
-                    if (numVal == null || numVal < 0.0 || numVal > 4.0) {
-                      return 'Masukkan IPK valid antara 0.00 hingga 4.00';
-                    }
+                    if (val == null) return 'IPK wajib dipilih';
+                    if (val < 0.0 || val > 4.0) return 'IPK harus di antara 0.00 - 4.00';
                     return null;
                   },
                 ),
                 const SizedBox(height: 20),
 
-                // Status Ketersediaan
+                // Status Ketersediaan Dropdown
                 const Text(
                   'Status Ketersediaan Kolaborasi',
                   style: TextStyle(
@@ -542,97 +704,75 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
-                  initialValue: _availability,
-                  items: _availabilityOptions.map((opt) {
-                    return DropdownMenuItem(value: opt, child: Text(opt));
+                  key: const Key('dropdown_availability'),
+                  value: _availability,
+                  items: AppConstants.availabilityOptions.map((opt) {
+                    return DropdownMenuItem<String>(
+                      value: opt,
+                      child: Text(opt),
+                    );
                   }).toList(),
                   onChanged: (val) {
                     if (val != null) setState(() => _availability = val);
                   },
-                  decoration: const InputDecoration(),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.schedule_outlined),
+                  ),
                 ),
                 const SizedBox(height: 24),
 
-                // Dynamic Skills Section
+                // Multi-select Keahlian (Skills) Section
                 const Text(
                   'Keahlian (Skills)',
                   style: AppTypography.headingMedium,
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        hint: 'Tambah keahlian (misal: Flutter, MySQL)',
-                        controller: _skillInputController,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    AppButton(
-                      label: 'Tambah',
-                      icon: Icons.add,
-                      width: 100,
-                      height: 48,
-                      onPressed: _addSkill,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _skills.map((skill) {
-                    return SkillChip(
-                      label: skill,
-                      isSelected: true,
-                      onDeleted: () {
-                        setState(() => _skills.remove(skill));
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 24),
-
-                // Dynamic Interests Section
+                const SizedBox(height: 4),
                 const Text(
-                  'Minat / Topik PJBL',
-                  style: AppTypography.headingMedium,
+                  'Pilih satu atau lebih keahlian terstruktur dari daftar resmi.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        hint: 'Tambah minat topik (misal: AI, FinTech)',
-                        controller: _interestInputController,
+                InkWell(
+                  key: const Key('dropdown_multi_select_skill'),
+                  onTap: _openSkillMultiSelect,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Pilih Keahlian (Multi-select Dropdown)',
+                      prefixIcon: Icon(Icons.psychology_outlined),
+                      suffixIcon: Icon(Icons.arrow_drop_down, size: 28),
+                    ),
+                    child: Text(
+                      _skills.isEmpty
+                          ? 'Klik untuk memilih keahlian...'
+                          : '${_skills.length} keahlian dipilih',
+                      style: TextStyle(
+                        color: _skills.isEmpty ? AppColors.textMuted : AppColors.textPrimary,
+                        fontWeight: _skills.isEmpty ? FontWeight.normal : FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    AppButton(
-                      label: 'Tambah',
-                      icon: Icons.add,
-                      width: 100,
-                      height: 48,
-                      variant: AppButtonVariant.secondary,
-                      onPressed: _addInterest,
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _interests.map((interest) {
-                    return SkillChip(
-                      label: interest,
-                      customColor: AppColors.secondary,
-                      isSelected: true,
-                      onDeleted: () {
-                        setState(() => _interests.remove(interest));
-                      },
-                    );
-                  }).toList(),
-                ),
+                if (_skills.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _skills.map((skill) {
+                      return SkillChip(
+                        label: skill,
+                        isSelected: true,
+                        onDeleted: () {
+                          setState(() => _skills.remove(skill));
+                        },
+                      );
+                    }).toList(),
+                  )
+                else
+                  const Text(
+                    'Belum ada keahlian yang dipilih.',
+                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.textMuted),
+                  ),
                 const SizedBox(height: 24),
 
                 // Dynamic Portfolio & Certificate Section
@@ -765,7 +905,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                 // Submit Button
                 AppButton(
-                  label: 'Simpan Perubahan Profil',
+                  label: 'Simpan Perubahan',
                   isLoading: _isSaving,
                   onPressed: _saveProfile,
                 ),

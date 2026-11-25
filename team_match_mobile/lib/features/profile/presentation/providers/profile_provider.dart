@@ -41,7 +41,7 @@ class ProfileProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> updateProfile(StudentProfile profile) async {
+  Future<StudentProfile?> updateProfile(StudentProfile profile) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -54,12 +54,12 @@ class ProfileProvider extends ChangeNotifier {
       }
       _isLoading = false;
       notifyListeners();
-      return true;
+      return updated;
     } catch (e) {
       _errorMessage = e.toString();
       _isLoading = false;
       notifyListeners();
-      return false;
+      return null;
     }
   }
 }

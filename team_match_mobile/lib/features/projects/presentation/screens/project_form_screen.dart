@@ -45,6 +45,13 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
   late String _selectedPreset;
   late Map<String, double> _weights;
 
+  static const List<String> _officialPresets = [
+    'Standar Berimbang',
+    'Fokus Akademik',
+    'Fokus Portofolio',
+    'Fokus Keahlian',
+  ];
+
   static const List<String> _suggestedSkills = [
     'Backend',
     'Frontend',
@@ -80,8 +87,6 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
   final List<String> _allPrograms = const ['TRPL', 'TRI', 'TRE', 'MI'];
 
-  final List<int> _allCohorts = const [2021, 2022, 2023, 2024];
-
   bool get isEditing => widget.project != null && widget.project!.id.isNotEmpty;
 
   @override
@@ -110,22 +115,26 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
     _requiredSkills = _skillSlots.keys.toList();
 
     _targetPrograms = p != null ? List.from(p.targetPrograms) : ['TRPL', 'TRI'];
-    _targetCohorts = p != null ? List.from(p.targetCohorts) : [2022, 2023];
+    _targetCohorts = p != null ? List.from(p.targetCohorts) : [];
     _deadline = p?.deadline ?? DateTime.now().add(const Duration(days: 60));
 
-    if (p?.criteriaWeights != null && p!.criteriaWeights!.isNotEmpty) {
+    if (p?.preset != null && _officialPresets.contains(p!.preset)) {
+      _selectedPreset = p!.preset!;
+      _weights = Map.from(SawEngine.defaultWeightPresets[_selectedPreset]!);
+    } else if (p?.criteriaWeights != null && p!.criteriaWeights!.isNotEmpty) {
       _weights = Map.from(p.criteriaWeights!);
-      String matched = 'Kustom';
-      for (final entry in SawEngine.defaultWeightPresets.entries) {
+      String matched = 'Standar Berimbang';
+      for (final preset in _officialPresets) {
+        final presetWeights = SawEngine.defaultWeightPresets[preset]!;
         bool isMatch = true;
-        for (final k in entry.value.keys) {
-          if ((entry.value[k]! - (_weights[k] ?? 0.0)).abs() > 0.01) {
+        for (final k in presetWeights.keys) {
+          if ((presetWeights[k]! - (_weights[k] ?? 0.0)).abs() > 0.02) {
             isMatch = false;
             break;
           }
         }
         if (isMatch) {
-          matched = entry.key;
+          matched = preset;
           break;
         }
       }
@@ -139,8 +148,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
   void _onPresetChanged(String preset) {
     setState(() {
       _selectedPreset = preset;
-      if (preset != 'Kustom' &&
-          SawEngine.defaultWeightPresets.containsKey(preset)) {
+      if (SawEngine.defaultWeightPresets.containsKey(preset)) {
         _weights = Map.from(SawEngine.defaultWeightPresets[preset]!);
       }
     });
@@ -578,6 +586,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
       deadline: _deadline,
       status: widget.project?.status ?? ProjectStatus.open,
       criteriaWeights: _weights,
+      preset: _selectedPreset,
       posterUrl: _posterUrl,
       createdAt: widget.project?.createdAt ?? now,
       updatedAt: now,
@@ -1051,38 +1060,6 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // Target Angkatan Chips
-                const Text(
-                  'Target Tahun Angkatan',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _allCohorts.map((cohort) {
-                    final isSelected = _targetCohorts.contains(cohort);
-                    return FilterChip(
-                      label: Text('Angkatan $cohort'),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _targetCohorts.add(cohort);
-                          } else {
-                            _targetCohorts.remove(cohort);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 20),
-
                 // Deadline Picker
                 const Text(
                   'Batas Waktu Pendaftaran (Opsional)',
@@ -1152,13 +1129,25 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Prioritas Rekomendasi (SPK SAW)',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text(
+                              'Pengaturan Rekomendasi Anggota',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Prioritas Rekomendasi (SPK SAW)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1188,6 +1177,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                           ),
                           child: Text(
                             'Total: ${(sum * 100).round()}%',
+                            key: const Key('total_saw_weight_badge'),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -1203,7 +1193,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Sesuaikan kriteria prioritas calon anggota dengan kelipatan 5% (Total 100%). Misalnya untuk proyek lomba, prioritaskan IPK di atas pengalaman.',
+                  'Tentukan prioritas kriteria rekomendasi anggota tim menggunakan metode SAW.',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textMuted,
@@ -1212,9 +1202,9 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // Preset Selector Chips
+                // Preset Selector Chips (4 Pilihan Preset Resmi)
                 const Text(
-                  'Pilih Template Cepat:',
+                  'Pilihan Preset Kriteria:',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -1222,32 +1212,35 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ...SawEngine.defaultWeightPresets.keys.map((preset) {
-                        final isSelected = _selectedPreset == preset;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: ChoiceChip(
-                            label: Text(preset),
-                            selected: isSelected,
-                            onSelected: (_) => _onPresetChanged(preset),
-                          ),
-                        );
-                      }),
-                      ChoiceChip(
-                        label: const Text('Kustom'),
-                        selected: _selectedPreset == 'Kustom',
-                        onSelected: (_) => _onPresetChanged('Kustom'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _officialPresets.map((preset) {
+                    final isSelected = _selectedPreset == preset;
+                    return ChoiceChip(
+                      key: Key('preset_chip_$preset'),
+                      label: Text(
+                        preset,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                        ),
                       ),
-                    ],
-                  ),
+                      selected: isSelected,
+                      selectedColor: AppColors.primary.withAlpha(35),
+                      backgroundColor: AppColors.surface,
+                      side: BorderSide(
+                        color: isSelected ? AppColors.primary : AppColors.border,
+                        width: isSelected ? 1.5 : 1.0,
+                      ),
+                      onSelected: (_) => _onPresetChanged(preset),
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 16),
 
-                // Individual Criteria Sliders
+                // Individual Criteria Display (5 Kriteria: Skill, IPK, Program Studi, Ketersediaan Waktu, Portofolio)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -1270,10 +1263,10 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    c.label,
+                                    '${c.label} — $percent%',
                                     style: const TextStyle(
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w500,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
                                     ),
                                   ),
@@ -1309,6 +1302,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                                 ),
                               ),
                               child: Slider(
+                                key: Key('slider_${c.key}'),
                                 value: weight.clamp(0.0, 1.0),
                                 min: 0.0,
                                 max: 1.0,

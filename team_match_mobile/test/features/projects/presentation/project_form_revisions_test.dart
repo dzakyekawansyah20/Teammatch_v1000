@@ -183,5 +183,35 @@ void main() {
       });
       expect(percentTexts, findsWidgets);
     });
+
+    testWidgets('5. Field Angkatan is removed from ProjectFormScreen and not required', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Pastikan label "Target Tahun Angkatan" tidak ada
+      expect(find.text('Target Tahun Angkatan'), findsNothing);
+
+      // Pastikan chip opsi angkatan tidak ada di form
+      expect(find.text('Angkatan 2021'), findsNothing);
+      expect(find.text('Angkatan 2022'), findsNothing);
+      expect(find.text('Angkatan 2023'), findsNothing);
+      expect(find.text('Angkatan 2024'), findsNothing);
+
+      // Pastikan field lain tetap ada
+      expect(find.text('Judul Proyek PJBL'), findsOneWidget);
+      expect(find.text('Deskripsi Rencana Proyek'), findsOneWidget);
+      expect(find.text('Kategori Proyek'), findsOneWidget);
+      expect(find.text('Target Program Studi'), findsOneWidget);
+      expect(find.text('Prioritas Rekomendasi (SPK SAW)'), findsOneWidget);
+    });
   });
 }

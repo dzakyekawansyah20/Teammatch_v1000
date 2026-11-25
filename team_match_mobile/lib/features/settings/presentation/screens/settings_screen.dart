@@ -290,7 +290,9 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     subtitle: Text(
-                      '${p.studyProgram} • Minat: ${p.interests.take(2).join(", ")}',
+                      p.skills.isNotEmpty
+                          ? '${p.studyProgram} • ${p.skills.take(2).join(", ")}'
+                          : p.studyProgram,
                       style: const TextStyle(fontSize: 11),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

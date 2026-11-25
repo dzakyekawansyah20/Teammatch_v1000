@@ -132,4 +132,11 @@ class MockInvitationRepository implements InvitationRepository {
     _invitations.insert(0, invitation);
     return invitation;
   }
+
+  @override
+  Future<bool> cancelInvitation(String invitationId) async {
+    await Future.delayed(const Duration(milliseconds: 50));
+    _invitations.removeWhere((inv) => inv.id == invitationId);
+    return true;
+  }
 }

@@ -294,34 +294,36 @@ class CandidateProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Interests
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Minat & Topik Proyek',
-                        style: AppTypography.headingMedium,
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: candidate.interests.map((i) {
-                          return SkillChip(
-                            label: i,
-                            customColor: AppColors.secondary,
-                            isSelected: true,
-                          );
-                        }).toList(),
-                      ),
-                    ],
+              // Interests (if any legacy data exists)
+              if (candidate.interests.isNotEmpty) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Minat & Topik Proyek',
+                          style: AppTypography.headingMedium,
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: candidate.interests.map((i) {
+                            return SkillChip(
+                              label: i,
+                              customColor: AppColors.secondary,
+                              isSelected: true,
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
 
               // Portfolio & Certificate Section
               if (candidate.portfolioItems.isNotEmpty ||

@@ -483,6 +483,14 @@ class CollaborationController extends Controller
             return response()->json(['success' => false, 'message' => 'Undangan tidak ditemukan'], 404);
         }
 
+        if (in_array($inv->status, ['diterima', 'accepted'])) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Undangan sudah diterima sebelumnya.',
+                'data' => $this->formatInvitation($inv),
+            ]);
+        }
+
         if ($inv->project && $inv->project->remaining_slots <= 0) {
             return response()->json([
                 'success' => false,
@@ -490,24 +498,28 @@ class CollaborationController extends Controller
             ], 422);
         }
 
-        $inv->status = 'diterima';
-        $inv->save();
+        DB::transaction(function () use ($inv) {
+            $inv->status = 'diterima';
+            $inv->save();
 
-        // Update jumlah anggota tim
-        $acceptedCount = JoinRequest::where('proyek_id', $inv->proyek_id)
-            ->where('status', 'diterima')
-            ->count();
+            // Update jumlah anggota tim
+            $acceptedCount = JoinRequest::where('proyek_id', $inv->proyek_id)
+                ->whereIn('status', ['diterima', 'accepted'])
+                ->count();
 
-        $team = ProjectMember::firstOrCreate(
-            ['proyek_id' => $inv->proyek_id],
-            ['nama_tim' => $inv->project?->title ?? 'Tim Proyek', 'deskripsi' => 'Tim proyek', 'jumlah_anggota' => 0, 'status' => 'aktif']
-        );
-        $team->jumlah_anggota = $acceptedCount;
-        $team->save();
+            $team = ProjectMember::firstOrCreate(
+                ['proyek_id' => $inv->proyek_id],
+                ['nama_tim' => $inv->project?->title ?? 'Tim Proyek', 'deskripsi' => 'Tim proyek', 'jumlah_anggota' => 0, 'status' => 'aktif']
+            );
+            $team->jumlah_anggota = $acceptedCount;
+            $team->save();
+        });
+
+        $inv->refresh();
 
         return response()->json([
             'success' => true,
-            'message' => 'Undangan berhasil diterima',
+            'message' => 'Undangan berhasil diterima. Anda telah bergabung ke tim proyek.',
             'data' => $this->formatInvitation($inv),
         ]);
     }
@@ -593,7 +605,7 @@ class CollaborationController extends Controller
         ]);
     }
 
-    public function getCandidateRecommendations($projectId)
+    public function getCandidateRecommendations(Request $request, $projectId)
     {
         $projectId = (int) preg_replace('/\D/', '', (string) $projectId);
         $project = Project::with(['owner.student', 'category', 'team', 'memberCriteria'])->find($projectId);
@@ -602,23 +614,64 @@ class CollaborationController extends Controller
             return response()->json(['success' => false, 'message' => 'Proyek tidak ditemukan'], 404);
         }
 
+        // 1. Tentukan preset bobot (prioritaskan query param jika ada override, fallback ke preset proyek)
+        $presetParam = $request->query('preset');
+        $presetName = $presetParam
+            ? SawCalculationService::normalizePresetName($presetParam)
+            : SawCalculationService::normalizePresetName($project->preset_rekomendasi ?? 'Standar Berimbang');
+        $weights = SawCalculationService::getPresetWeights($presetName);
+
+        // 2. Filter kandidat yang TIDAK boleh direkomendasikan:
+        // - Pembuat proyek sendiri ($project->pembuat_id)
+        // - Anggota yang sudah tergabung di proyek ini (status 'diterima' / 'accepted')
+        // - Kandidat yang sudah memiliki undangan aktif yang belum direspon (status 'menunggu' / 'pending')
+        $memberIds = JoinRequest::where('proyek_id', $projectId)
+            ->whereIn('status', ['diterima', 'accepted'])
+            ->pluck('user_id')
+            ->toArray();
+
+        $invitedIds = JoinRequest::where('proyek_id', $projectId)
+            ->where('jenis_pengajuan', 'undangan')
+            ->whereIn('status', ['menunggu', 'pending'])
+            ->pluck('user_id')
+            ->toArray();
+
+        $excludedIds = array_values(array_unique(array_filter(array_merge(
+            [(int) $project->pembuat_id],
+            array_map('intval', $memberIds),
+            array_map('intval', $invitedIds)
+        ))));
+
+        // 3. Eager load user & profile untuk mencegah N+1
         $candidates = Student::with(['user', 'profile'])
-            ->where('id', '!=', $project->pembuat_id)
+            ->whereNotIn('id', $excludedIds)
             ->get();
 
-        $ranked = SawCalculationService::rankCandidates($candidates, $project);
+        if ($candidates->isEmpty()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Tidak ada kandidat baru yang memenuhi kriteria untuk proyek ini.',
+                'preset_used' => $presetName,
+                'total_candidates' => 0,
+                'data' => [],
+            ]);
+        }
+
+        // 4. Hitung perangkingan SAW dengan bobot preset
+        $ranked = SawCalculationService::rankCandidates($candidates, $project, $weights);
+
+        // 5. Paginasi / limit opsional
+        $limit = max(1, min(50, (int) $request->query('limit', 20)));
+        $page = max(1, (int) $request->query('page', 1));
+        $totalCandidates = count($ranked);
+        $offset = ($page - 1) * $limit;
+        $paginatedRanked = array_slice($ranked, $offset, $limit);
 
         $data = array_map(function ($item) use ($project) {
             $c = $item['student'];
             return [
                 'candidate_id' => (string) $c->id,
                 'project_id' => (string) $project->id,
-                'criterion_scores' => $item['rawValues'],
-                'normalized_scores' => $item['normalizedValues'],
-                'weighted_contributions' => $item['criterionContributions'],
-                'total_score' => $item['score'],
-                'explanation' => 'Kecocokan keahlian dan profil kandidat sebesar ' . $item['matchPercentage'] . '%',
-                'generated_at' => now()->toIso8601String(),
                 'name' => $c->name,
                 'email' => $c->email,
                 'nim' => $c->nim,
@@ -629,17 +682,26 @@ class CollaborationController extends Controller
                 'skills' => $c->skills ?? [],
                 'interests' => $c->interests ?? [],
                 'availability' => $c->availability,
+                'portfolio_items' => $c->portfolio_items,
                 'score' => $item['score'],
                 'match_percentage' => $item['matchPercentage'],
                 'matched_skills' => $item['matchedSkills'],
+                'criterion_scores' => $item['rawValues'],
                 'raw_scores' => $item['rawValues'],
                 'normalized_scores' => $item['normalizedValues'],
+                'weighted_contributions' => $item['criterionContributions'],
                 'criterion_contributions' => $item['criterionContributions'],
+                'explanation' => 'Kecocokan keahlian dan profil kandidat sebesar ' . $item['matchPercentage'] . '%',
+                'generated_at' => now()->toIso8601String(),
             ];
-        }, $ranked);
+        }, $paginatedRanked);
 
         return response()->json([
             'success' => true,
+            'preset_used' => $presetName,
+            'current_page' => $page,
+            'per_page' => $limit,
+            'total' => $totalCandidates,
             'data' => $data,
         ]);
     }

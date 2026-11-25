@@ -591,8 +591,10 @@ class CompetitionDetailScreen extends StatelessWidget {
       targetCohorts: const [2022, 2023, 2024],
       deadline: comp.registrationDeadline,
       status: ProjectStatus.open,
+      preset: 'Fokus Akademik',
       criteriaWeights: Map.from(
-        SawEngine.defaultWeightPresets['Fokus Akademik / Lomba Ilmiah']!,
+        SawEngine.defaultWeightPresets['Fokus Akademik'] ??
+            SawEngine.defaultWeightPresets['Fokus Akademik / Lomba Ilmiah']!,
       ),
       createdAt: now,
       updatedAt: now,

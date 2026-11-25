@@ -25,11 +25,16 @@ class RecommendationsScreen extends StatefulWidget {
 class _RecommendationsScreenState extends State<RecommendationsScreen> {
   Project? _currentProject;
   String? _lastFetchedProjectId;
+  String _selectedPreset = 'Standar Berimbang';
 
   @override
   void initState() {
     super.initState();
     _currentProject = widget.initialProject;
+    if (_currentProject?.presetRekomendasi != null &&
+        _currentProject!.presetRekomendasi!.isNotEmpty) {
+      _selectedPreset = _currentProject!.presetRekomendasi!;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndInitProject();
     });
@@ -49,13 +54,18 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       if (_currentProject != defaultProj) {
         setState(() {
           _currentProject = defaultProj;
+          if (defaultProj.presetRekomendasi != null &&
+              defaultProj.presetRekomendasi!.isNotEmpty) {
+            _selectedPreset = defaultProj.presetRekomendasi!;
+          }
         });
       }
-      if (_lastFetchedProjectId != defaultProj.id && !recProv.isLoading) {
+      if (_lastFetchedProjectId != defaultProj.id) {
         _lastFetchedProjectId = defaultProj.id;
         recProv.fetchRecommendations(
           project: defaultProj,
           allProfiles: profileProv.allProfiles,
+          preset: _selectedPreset,
         );
       }
     }
@@ -91,18 +101,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final projectProv = context.watch<ProjectProvider>();
     final profileProv = context.watch<ProfileProvider>();
     final recProv = context.watch<RecommendationProvider>();
-
-    if (projectProv.projects.isNotEmpty &&
-        profileProv.allProfiles.isNotEmpty &&
-        (_currentProject == null ||
-            _lastFetchedProjectId != _currentProject!.id)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _checkAndInitProject();
-      });
-    }
 
     return Container(
       decoration: AppColors.atmosphericDecoration,
@@ -268,6 +268,72 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
               ),
             ),
 
+            // Preset Bobot Kriteria SAW
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    const Icon(Icons.tune_rounded, size: 16, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Preset:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ...[
+                      'Standar Berimbang',
+                      'Fokus Akademik',
+                      'Fokus Portofolio',
+                      'Fokus Keahlian',
+                    ].map((presetName) {
+                      final isSelected = _selectedPreset == presetName;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          key: Key('preset_chip_$presetName'),
+                          label: Text(presetName),
+                          selected: isSelected,
+                          labelStyle: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected ? Colors.white : AppColors.textPrimary,
+                          ),
+                          selectedColor: AppColors.primary,
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: BorderSide(
+                              color: isSelected ? AppColors.primary : const Color(0xFFBFDBFE),
+                            ),
+                          ),
+                          onSelected: (selected) {
+                            if (selected && _selectedPreset != presetName) {
+                              setState(() {
+                                _selectedPreset = presetName;
+                              });
+                              if (_currentProject != null) {
+                                recProv.fetchRecommendations(
+                                  project: _currentProject!,
+                                  allProfiles: profileProv.allProfiles,
+                                  preset: presetName,
+                                );
+                              }
+                            }
+                          },
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+
             // Notice Banner SPK SAW (Transparansi Objektif)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -295,18 +361,18 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                   Expanded(
                     child: Builder(
                       builder: (context) {
-                        final criteria = _currentProject != null
-                            ? SawEngine.getCriteriaForProject(_currentProject!)
-                            : SawEngine.defaultCriteria;
-                        final parts = criteria
-                            .map(
-                              (c) =>
-                                  '${c.label.split(' ').first} (${(c.weight * 100).round()}%)',
-                            )
-                            .join(', ');
+                        final weights = SawEngine.defaultWeightPresets[_selectedPreset] ??
+                            SawEngine.defaultWeightPresets['Standar Berimbang']!;
+                        final parts = [
+                          'Skill (${(weights['skill_match']! * 100).round()}%)',
+                          'Prodi (${(weights['study_program_match']! * 100).round()}%)',
+                          'Waktu (${(weights['availability']! * 100).round()}%)',
+                          'Portofolio (${(weights['experience']! * 100).round()}%)',
+                          'IPK (${(weights['gpa']! * 100).round()}%)',
+                        ].join(', ');
 
                         return Text(
-                          'Perankingan dihitung dengan SPK SAW (Simple Additive Weighting) berdasarkan bobot kriteria: $parts.',
+                          'Perankingan dihitung dengan SPK SAW berdasarkan bobot preset $_selectedPreset: $parts.',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,

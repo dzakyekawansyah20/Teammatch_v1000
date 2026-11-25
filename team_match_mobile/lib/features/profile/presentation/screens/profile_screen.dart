@@ -200,9 +200,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         final profileProv = context.read<ProfileProvider>();
         final authProv = context.read<AuthProvider>();
 
-        final success = await profileProv.updateProfile(updated);
-        if (success) {
-          authProv.updateCurrentProfile(updated);
+        final saved = await profileProv.updateProfile(updated);
+        if (saved != null) {
+          authProv.updateCurrentProfile(saved);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -259,9 +259,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               final profileProv = context.read<ProfileProvider>();
               final authProv = context.read<AuthProvider>();
 
-              final success = await profileProv.updateProfile(updated);
-              if (success) {
-                authProv.updateCurrentProfile(updated);
+              final saved = await profileProv.updateProfile(updated);
+              if (saved != null) {
+                authProv.updateCurrentProfile(saved);
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -572,7 +572,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                             : null,
                         child:
                             (student.avatarUrl == null ||
-                                student.avatarUrl!.isEmpty)
+                                student.avatarUrl!.isEmpty ||
+                                AppImageHelper.getImageProvider(student.avatarUrl) == null)
                             ? Text(
                                 student.fullName.isNotEmpty
                                     ? student.fullName[0]
@@ -1037,83 +1038,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                   runSpacing: 8,
                   children: student.skills.map((skill) {
                     return SkillChip(label: skill, isSelected: true);
-                  }).toList(),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Interests Section Surface
-        _buildSurfaceSection(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: const BoxDecoration(
-                            color: AppColors.secondaryPale,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.lightbulb_outline_rounded,
-                            size: 16,
-                            color: AppColors.secondary,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Flexible(
-                          child: Text(
-                            'Minat & Topik Proyek',
-                            style: AppTypography.headingMedium,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (student.interests.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.secondaryPale,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${student.interests.length} Topik',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.secondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (student.interests.isEmpty)
-                const Text('Belum ada minat topik ditambahkan.')
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: student.interests.map((interest) {
-                    return SkillChip(
-                      label: interest,
-                      customColor: AppColors.secondary,
-                      isSelected: true,
-                    );
                   }).toList(),
                 ),
             ],
