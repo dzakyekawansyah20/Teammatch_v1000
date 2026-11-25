@@ -101,8 +101,77 @@
                 >
                     Fokus Keahlian
                 </button>
+                <button
+                    type="button"
+                    wire:click="setSawPreset('Kustom')"
+                    class="btn btn-sm {{ in_array($sawWeightPreset, ['Kustom', 'kustom', 'Custom', 'custom']) ? 'btn-primary' : 'btn-outline' }}"
+                    style="font-size: 11px; font-weight: 700; border-radius: 999px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 5px;"
+                >
+                    <i data-lucide="sliders-horizontal" style="width: 12px; height: 12px;"></i>
+                    <span>Custom</span>
+                </button>
             </div>
         </div>
+
+        @if(in_array($sawWeightPreset, ['Kustom', 'kustom', 'Custom', 'custom']))
+            @php
+                $sliderMeta = [
+                    'skill_match' => 'Skill (Kesesuaian Keahlian)',
+                    'study_program_match' => 'Program Studi',
+                    'availability' => 'Ketersediaan Waktu',
+                    'experience' => 'Portofolio',
+                    'gpa' => 'IPK',
+                ];
+                $totalCustomPct = (int) round(array_sum($customSawWeights ?: []) * 100);
+            @endphp
+            <div style="background: #FFFFFF; padding: 16px 18px; border-radius: 16px; border: 1.5px solid #BFDBFE; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
+                        <span style="font-size: 13px; font-weight: 800; color: var(--color-text-primary);">Atur Bobot Kriteria SAW (Custom Manual)</span>
+                    </div>
+                    <span style="padding: 4px 10px; font-size: 11px; font-weight: 800; border-radius: 999px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;">
+                        Total Bobot: {{ $totalCustomPct }}%
+                    </span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px;">
+                    @foreach($sliderMeta as $sKey => $sLabel)
+                        @php
+                            $sPct = (int) round(((float) ($customSawWeights[$sKey] ?? 0.0)) * 100);
+                            $isLocked = in_array($sKey, $lockedSawWeights ?? [], true);
+                        @endphp
+                        <div style="background: {{ $isLocked ? '#FFFBEB' : '#F8FAFC' }}; padding: 10px 12px; border-radius: 10px; border: 1px solid {{ $isLocked ? '#FCD34D' : '#E2E8F0' }};">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px;">
+                                <span style="font-size: 12px; font-weight: 700; color: #334155;">{{ $sLabel }}</span>
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <button
+                                        type="button"
+                                        wire:click="toggleSawWeightLock('{{ $sKey }}')"
+                                        title="{{ $isLocked ? 'Buka kunci bobot' : 'Kunci bobot agar tidak ikut berubah' }}"
+                                        style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; cursor: pointer; border: 1px solid {{ $isLocked ? '#F59E0B' : '#CBD5E1' }}; background: {{ $isLocked ? '#FEF3C7' : '#FFFFFF' }}; color: {{ $isLocked ? '#B45309' : '#64748B' }};"
+                                    >
+                                        <i data-lucide="{{ $isLocked ? 'lock' : 'unlock' }}" style="width: 11px; height: 11px;"></i>
+                                        <span>{{ $isLocked ? 'Terkunci' : 'Kunci' }}</span>
+                                    </button>
+                                    <span class="saw-pct-val" style="font-size: 12px; font-weight: 800; color: {{ $isLocked ? '#B45309' : 'var(--color-primary)' }}; background: {{ $isLocked ? '#FEF3C7' : '#EFF6FF' }}; padding: 2px 8px; border-radius: 6px;">{{ $sPct }}%</span>
+                                </div>
+                            </div>
+                            <input
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                value="{{ $sPct }}"
+                                @if($isLocked) disabled @endif
+                                oninput="this.previousElementSibling.querySelector('.saw-pct-val').textContent = this.value + '%'"
+                                wire:change="updateCustomSawWeight('{{ $sKey }}', $event.target.value)"
+                                style="width: 100%; accent-color: {{ $isLocked ? '#D97706' : '#2563EB' }}; cursor: {{ $isLocked ? 'not-allowed' : 'pointer' }}; opacity: {{ $isLocked ? '0.65' : '1' }};"
+                            />
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         <!-- Recommendations Feed -->
         @if(empty($recommendations))

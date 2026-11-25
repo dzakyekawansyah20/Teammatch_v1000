@@ -7,5 +7,6 @@ abstract class RecommendationRepository {
     required Project project,
     required List<StudentProfile> allCandidates,
     String? preset,
+    Map<String, double>? customWeights,
   });
 }

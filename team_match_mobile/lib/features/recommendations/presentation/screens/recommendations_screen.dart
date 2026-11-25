@@ -26,6 +26,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   Project? _currentProject;
   String? _lastFetchedProjectId;
   String _selectedPreset = 'Standar Berimbang';
+  late Map<String, double> _customWeights;
+  final Set<String> _lockedWeights = {};
 
   @override
   void initState() {
@@ -35,8 +37,34 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
         _currentProject!.presetRekomendasi!.isNotEmpty) {
       _selectedPreset = _currentProject!.presetRekomendasi!;
     }
+    _customWeights = Map<String, double>.from(
+      SawEngine.defaultWeightPresets[_selectedPreset] ??
+          SawEngine.defaultWeightPresets['Standar Berimbang']!,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndInitProject();
+    });
+  }
+
+  void _onCustomWeightChanged(String key, double val) {
+    setState(() {
+      _selectedPreset = 'Custom';
+      _customWeights = SawEngine.rebalanceWeights(
+        _customWeights,
+        key,
+        val,
+        lockedKeys: _lockedWeights,
+      );
+    });
+  }
+
+  void _toggleCustomWeightLock(String key) {
+    setState(() {
+      if (_lockedWeights.contains(key)) {
+        _lockedWeights.remove(key);
+      } else {
+        _lockedWeights.add(key);
+      }
     });
   }
 
@@ -291,6 +319,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                       'Fokus Akademik',
                       'Fokus Portofolio',
                       'Fokus Keahlian',
+                      'Custom',
                     ].map((presetName) {
                       final isSelected = _selectedPreset == presetName;
                       return Padding(
@@ -316,12 +345,22 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                             if (selected && _selectedPreset != presetName) {
                               setState(() {
                                 _selectedPreset = presetName;
+                                if (presetName != 'Custom' &&
+                                    SawEngine.defaultWeightPresets
+                                        .containsKey(presetName)) {
+                                  _customWeights = Map<String, double>.from(
+                                    SawEngine.defaultWeightPresets[presetName]!,
+                                  );
+                                }
                               });
                               if (_currentProject != null) {
                                 recProv.fetchRecommendations(
                                   project: _currentProject!,
                                   allProfiles: profileProv.allProfiles,
                                   preset: presetName,
+                                  customWeights: presetName == 'Custom'
+                                      ? _customWeights
+                                      : null,
                                 );
                               }
                             }
@@ -333,6 +372,182 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                 ),
               ),
             ),
+
+            // Custom SAW Manual Sliders Panel
+            if (_selectedPreset == 'Custom')
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Atur Bobot Custom SAW',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: const Color(0xFFA7F3D0)),
+                          ),
+                          child: Text(
+                            'Total: ${(_customWeights.values.fold<double>(0.0, (a, b) => a + b) * 100).round()}%',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ...SawEngine.defaultCriteria.map((c) {
+                      final w = _customWeights[c.key] ?? c.weight;
+                      final pct = (w * 100).round();
+                      final isLocked = _lockedWeights.contains(c.key);
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    c.label,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  key: Key('custom_rec_lock_${c.key}'),
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () => _toggleCustomWeightLock(c.key),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isLocked
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: isLocked
+                                            ? const Color(0xFFF59E0B)
+                                            : const Color(0xFFCBD5E1),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isLocked
+                                              ? Icons.lock_rounded
+                                              : Icons.lock_open_rounded,
+                                          size: 11,
+                                          color: isLocked
+                                              ? const Color(0xFFB45309)
+                                              : const Color(0xFF64748B),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          isLocked ? 'Terkunci' : 'Kunci',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: isLocked
+                                                ? const Color(0xFFB45309)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '$pct%',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isLocked
+                                        ? const Color(0xFFB45309)
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                activeTrackColor: isLocked
+                                    ? const Color(0xFFD97706)
+                                    : AppColors.primary,
+                                thumbColor: isLocked
+                                    ? const Color(0xFFD97706)
+                                    : AppColors.primary,
+                                inactiveTrackColor: AppColors.border,
+                                trackHeight: 3,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 6,
+                                ),
+                                overlayShape: const RoundSliderOverlayShape(
+                                  overlayRadius: 12,
+                                ),
+                              ),
+                              child: Slider(
+                                key: Key('custom_saw_slider_${c.key}'),
+                                value: w.clamp(0.0, 1.0),
+                                min: 0.0,
+                                max: 1.0,
+                                divisions: 20,
+                                onChanged: isLocked
+                                    ? null
+                                    : (val) =>
+                                        _onCustomWeightChanged(c.key, val),
+                                onChangeEnd: isLocked
+                                    ? null
+                                    : (_) {
+                                        if (_currentProject != null) {
+                                          recProv.fetchRecommendations(
+                                            project: _currentProject!,
+                                            allProfiles: profileProv.allProfiles,
+                                            preset: 'Custom',
+                                            customWeights: _customWeights,
+                                          );
+                                        }
+                                      },
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
 
             // Notice Banner SPK SAW (Transparansi Objektif)
             Container(
@@ -361,8 +576,10 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                   Expanded(
                     child: Builder(
                       builder: (context) {
-                        final weights = SawEngine.defaultWeightPresets[_selectedPreset] ??
-                            SawEngine.defaultWeightPresets['Standar Berimbang']!;
+                        final weights = _selectedPreset == 'Custom'
+                            ? _customWeights
+                            : (SawEngine.defaultWeightPresets[_selectedPreset] ??
+                                SawEngine.defaultWeightPresets['Standar Berimbang']!);
                         final parts = [
                           'Skill (${(weights['skill_match']! * 100).round()}%)',
                           'Prodi (${(weights['study_program_match']! * 100).round()}%)',
@@ -430,11 +647,17 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                         orElse: () => profileProv.allProfiles.first,
                       );
 
+                      final activeProjectForCard = _currentProject?.copyWith(
+                        criteriaWeights: _selectedPreset == 'Custom'
+                            ? _customWeights
+                            : SawEngine.defaultWeightPresets[_selectedPreset],
+                      );
+
                       return RecommendationCard(
                         rank: index + 1,
                         recommendation: rec,
                         candidate: candidate,
-                        project: _currentProject,
+                        project: activeProjectForCard ?? _currentProject,
                         onChatPressed: () => _handleStartChat(candidate.id),
                       );
                     },

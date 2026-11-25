@@ -133,6 +133,106 @@ class SawEngine {
     return (sum - 1.0).abs() < 0.0001;
   }
 
+  /// Menyeimbangkan ulang 5 bobot SAW dalam unit 5% (total tepat 1.00) dengan menghormati kriteria yang dikunci.
+  static Map<String, double> rebalanceWeights(
+    Map<String, double> currentWeights,
+    String changedKey,
+    double newVal, {
+    Set<String> lockedKeys = const {},
+  }) {
+    final allKeys = defaultCriteria.map((c) => c.key).toList();
+    if (!allKeys.contains(changedKey) || lockedKeys.contains(changedKey)) {
+      return Map<String, double>.from(currentWeights);
+    }
+
+    final lockedOtherKeys = allKeys
+        .where((k) => k != changedKey && lockedKeys.contains(k))
+        .toList();
+    final unlockedOtherKeys = allKeys
+        .where((k) => k != changedKey && !lockedKeys.contains(k))
+        .toList();
+
+    final allocatedUnits = <String, int>{};
+    int lockedOtherUnitsSum = 0;
+    for (final k in lockedOtherKeys) {
+      final u = (((currentWeights[k] ?? 0.0) * 100) / 5).round().clamp(0, 20);
+      allocatedUnits[k] = u;
+      lockedOtherUnitsSum += u;
+    }
+
+    final maxAvailableForChanged = (20 - lockedOtherUnitsSum).clamp(0, 20);
+    final int newUnits;
+    if (unlockedOtherKeys.isEmpty) {
+      newUnits = maxAvailableForChanged;
+    } else {
+      newUnits = ((newVal * 100) / 5).round().clamp(0, maxAvailableForChanged);
+    }
+
+    allocatedUnits[changedKey] = newUnits;
+    final remainingUnits = (maxAvailableForChanged - newUnits).clamp(0, 20);
+
+    int currentOtherUnitsSum = 0;
+    final currentOtherUnits = <String, int>{};
+    for (final k in unlockedOtherKeys) {
+      final u = (((currentWeights[k] ?? 0.0) * 100) / 5).round().clamp(0, 20);
+      currentOtherUnits[k] = u;
+      currentOtherUnitsSum += u;
+    }
+
+    if (unlockedOtherKeys.isNotEmpty) {
+      if (remainingUnits <= 0) {
+        for (final k in unlockedOtherKeys) {
+          allocatedUnits[k] = 0;
+        }
+      } else if (currentOtherUnitsSum == 0) {
+        final base = remainingUnits ~/ unlockedOtherKeys.length;
+        final rem = remainingUnits % unlockedOtherKeys.length;
+        for (int i = 0; i < unlockedOtherKeys.length; i++) {
+          allocatedUnits[unlockedOtherKeys[i]] = base + (i < rem ? 1 : 0);
+        }
+      } else {
+        int sumAllocated = 0;
+        String? largestKey;
+        int maxVal = -1;
+
+        for (final k in unlockedOtherKeys) {
+          final oldU = currentOtherUnits[k]!;
+          final scaled = ((oldU * remainingUnits) / currentOtherUnitsSum)
+              .round();
+          allocatedUnits[k] = scaled;
+          sumAllocated += scaled;
+          if (scaled > maxVal) {
+            maxVal = scaled;
+            largestKey = k;
+          }
+        }
+
+        final diff = remainingUnits - sumAllocated;
+        if (diff > 0 && largestKey != null) {
+          allocatedUnits[largestKey] =
+              (allocatedUnits[largestKey]! + diff).clamp(0, 20);
+        } else if (diff < 0) {
+          int toDeduct = -diff;
+          final sortedKeys = List<String>.from(unlockedOtherKeys)
+            ..sort((a, b) => allocatedUnits[b]!.compareTo(allocatedUnits[a]!));
+          for (final k in sortedKeys) {
+            if (toDeduct <= 0) break;
+            final currentVal = allocatedUnits[k]!;
+            final deduct = currentVal.clamp(0, toDeduct);
+            allocatedUnits[k] = currentVal - deduct;
+            toDeduct -= deduct;
+          }
+        }
+      }
+    }
+
+    final result = <String, double>{};
+    for (final k in allKeys) {
+      result[k] = ((allocatedUnits[k] ?? 0) * 5) / 100.0;
+    }
+    return result;
+  }
+
   /// Menghitung nilai mentah (x_ij) kriteria Portofolio berdasarkan jumlah portofolio (aturan tangga).
   /// Skala diseragamkan 0.00 - 1.00 sesuai kriteria SAW lainnya.
   /// Asumsi: 5 atau lebih portofolio bernilai 1.00. Jumlah negatif atau null dianggap 0.00.

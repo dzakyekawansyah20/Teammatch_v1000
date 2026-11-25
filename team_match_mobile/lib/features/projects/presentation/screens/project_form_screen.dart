@@ -44,12 +44,34 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
   late String _selectedPreset;
   late Map<String, double> _weights;
+  final Set<String> _lockedWeights = {};
 
   static const List<String> _officialPresets = [
     'Standar Berimbang',
     'Fokus Akademik',
     'Fokus Portofolio',
     'Fokus Keahlian',
+  ];
+
+  static const Map<String, String> _presetDescriptions = {
+    'Standar Berimbang':
+        'Bobot merata dengan fokus seimbang antara keahlian dan kriteria pendukung.',
+    'Fokus Akademik':
+        'Memprioritaskan kesesuaian program studi dan pencapaian akademik (IPK).',
+    'Fokus Portofolio':
+        'Mengutamakan karya portofolio dan pengalaman terverifikasi.',
+    'Fokus Keahlian':
+        'Menitikberatkan kecocokan teknis (hard skills) sebagai prioritas utama tim.',
+    'Custom':
+        'Atur bobot 5 kriteria SPK SAW secara manual dengan slider.',
+  };
+
+  static const List<MapEntry<String, String>> _criteriaSummaryOrder = [
+    MapEntry('skill_match', 'Skill'),
+    MapEntry('study_program_match', 'Program Studi'),
+    MapEntry('availability', 'Ketersediaan Waktu'),
+    MapEntry('experience', 'Portofolio'),
+    MapEntry('gpa', 'IPK'),
   ];
 
   static const List<String> _suggestedSkills = [
@@ -156,96 +178,22 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
   void _onWeightSliderChanged(String key, double val) {
     setState(() {
-      _selectedPreset = 'Kustom';
-
-      final allKeys = SawEngine.defaultCriteria.map((c) => c.key).toList();
-      final otherKeys = allKeys.where((k) => k != key).toList();
-
-      // Convert incoming value into 5% units (0 to 20 units; 1 unit = 5%)
-      final newUnits = ((val * 100) / 5).round().clamp(0, 20);
-      final remainingUnits = 20 - newUnits;
-
-      // Calculate current units for other criteria
-      int currentOtherUnitsSum = 0;
-      final currentOtherUnits = <String, int>{};
-      for (final k in otherKeys) {
-        final u = (((_weights[k] ?? 0.0) * 100) / 5).round().clamp(0, 20);
-        currentOtherUnits[k] = u;
-        currentOtherUnitsSum += u;
-      }
-
-      final allocatedUnits = <String, int>{};
-      allocatedUnits[key] = newUnits;
-
-      if (remainingUnits <= 0) {
-        for (final k in otherKeys) {
-          allocatedUnits[k] = 0;
-        }
-      } else if (currentOtherUnitsSum == 0) {
-        // Distribute remaining units evenly among other criteria
-        final base = remainingUnits ~/ otherKeys.length;
-        final rem = remainingUnits % otherKeys.length;
-        for (int i = 0; i < otherKeys.length; i++) {
-          allocatedUnits[otherKeys[i]] = base + (i < rem ? 1 : 0);
-        }
-      } else {
-        int sumAllocated = 0;
-        String? largestKey;
-        int maxVal = -1;
-
-        for (final k in otherKeys) {
-          final oldU = currentOtherUnits[k]!;
-          final scaled = ((oldU * remainingUnits) / currentOtherUnitsSum)
-              .round();
-          allocatedUnits[k] = scaled;
-          sumAllocated += scaled;
-          if (scaled > maxVal) {
-            maxVal = scaled;
-            largestKey = k;
-          }
-        }
-
-        final diff = remainingUnits - sumAllocated;
-        if (diff != 0) {
-          if (diff > 0) {
-            if (largestKey != null) {
-              allocatedUnits[largestKey] = (allocatedUnits[largestKey]! + diff)
-                  .clamp(0, 20);
-            }
-          } else {
-            int toDeduct = -diff;
-            final sortedKeys = List<String>.from(
-              otherKeys,
-            )..sort((a, b) => allocatedUnits[b]!.compareTo(allocatedUnits[a]!));
-            for (final k in sortedKeys) {
-              if (toDeduct <= 0) break;
-              final currentVal = allocatedUnits[k]!;
-              final deduct = currentVal.clamp(0, toDeduct);
-              allocatedUnits[k] = currentVal - deduct;
-              toDeduct -= deduct;
-            }
-          }
-        }
-      }
-
-      // Guarantee total units equals exactly 20 (100%)
-      final totalUnits = allocatedUnits.values.fold<int>(
-        0,
-        (acc, u) => acc + u,
+      _selectedPreset = 'Custom';
+      _weights = SawEngine.rebalanceWeights(
+        _weights,
+        key,
+        val,
+        lockedKeys: _lockedWeights,
       );
-      if (totalUnits != 20) {
-        final fix = 20 - totalUnits;
-        for (final k in otherKeys) {
-          if (allocatedUnits[k]! + fix >= 0) {
-            allocatedUnits[k] = allocatedUnits[k]! + fix;
-            break;
-          }
-        }
-      }
+    });
+  }
 
-      for (final k in allKeys) {
-        final units = allocatedUnits[k] ?? 0;
-        _weights[k] = double.parse((units * 0.05).toStringAsFixed(2));
+  void _toggleWeightLock(String key) {
+    setState(() {
+      if (_lockedWeights.contains(key)) {
+        _lockedWeights.remove(key);
+      } else {
+        _lockedWeights.add(key);
       }
     });
   }
@@ -1110,237 +1058,573 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                 const Divider(),
                 const SizedBox(height: 16),
 
-                // SAW Criteria Prioritization & Weighting Card
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withAlpha(20),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.tune_rounded,
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Pengaturan Rekomendasi Anggota',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              'Prioritas Rekomendasi (SPK SAW)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    Builder(
-                      builder: (context) {
-                        final sum = _weights.values.fold<double>(
-                          0.0,
-                          (acc, v) => acc + v,
-                        );
-                        final isValid = (sum - 1.0).abs() <= 0.02;
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isValid
-                                ? AppColors.secondary.withAlpha(25)
-                                : AppColors.error.withAlpha(25),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isValid
-                                  ? AppColors.secondary
-                                  : AppColors.error,
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            'Total: ${(sum * 100).round()}%',
-                            key: const Key('total_saw_weight_badge'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: isValid
-                                  ? AppColors.secondary
-                                  : AppColors.error,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Tentukan prioritas kriteria rekomendasi anggota tim menggunakan metode SAW.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Preset Selector Chips (4 Pilihan Preset Resmi)
-                const Text(
-                  'Pilihan Preset Kriteria:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _officialPresets.map((preset) {
-                    final isSelected = _selectedPreset == preset;
-                    return ChoiceChip(
-                      key: Key('preset_chip_$preset'),
-                      label: Text(
-                        preset,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                        ),
-                      ),
-                      selected: isSelected,
-                      selectedColor: AppColors.primary.withAlpha(35),
-                      backgroundColor: AppColors.surface,
-                      side: BorderSide(
-                        color: isSelected ? AppColors.primary : AppColors.border,
-                        width: isSelected ? 1.5 : 1.0,
-                      ),
-                      onSelected: (_) => _onPresetChanged(preset),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-
-                // Individual Criteria Display (5 Kriteria: Skill, IPK, Program Studi, Ketersediaan Waktu, Portofolio)
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    children: SawEngine.defaultCriteria.map((c) {
-                      final weight = _weights[c.key] ?? c.weight;
-                      final percent = (weight * 100).round();
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${c.label} — $percent%',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight.withAlpha(50),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    '$percent%',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                activeTrackColor: AppColors.primary,
-                                thumbColor: AppColors.primary,
-                                inactiveTrackColor: AppColors.border,
-                                trackHeight: 3.5,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 7,
-                                ),
-                              ),
-                              child: Slider(
-                                key: Key('slider_${c.key}'),
-                                value: weight.clamp(0.0, 1.0),
-                                min: 0.0,
-                                max: 1.0,
-                                divisions: 20,
-                                onChanged: (val) =>
-                                    _onWeightSliderChanged(c.key, val),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-
-                // Normalize button if sum != 1.0
+                // SAW Criteria Prioritization & Weighting Card (Selaras Web)
                 Builder(
                   builder: (context) {
                     final sum = _weights.values.fold<double>(
                       0.0,
                       (acc, v) => acc + v,
                     );
-                    final isNotBalanced = (sum - 1.0).abs() > 0.02;
-                    if (!isNotBalanced) return const SizedBox.shrink();
+                    final isValid = (sum - 1.0).abs() <= 0.02;
+                    final isCustom = _selectedPreset == 'Custom' ||
+                        _selectedPreset == 'Kustom';
+                    final activePreset = isCustom
+                        ? 'Custom'
+                        : (_officialPresets.contains(_selectedPreset)
+                            ? _selectedPreset
+                            : 'Standar Berimbang');
+                    final dropdownPresets = [..._officialPresets, 'Custom'];
 
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 10.0),
-                      child: OutlinedButton.icon(
-                        onPressed: _normalizeWeights,
-                        icon: const Icon(Icons.balance_rounded, size: 16),
-                        label: const Text('Normalisasi Otomatis ke 100%'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.primary),
-                          shape: RoundedRectangleBorder(
+                    Widget buildPresetCard(String preset) {
+                      final isSelected = activePreset == preset;
+                      final desc = _presetDescriptions[preset] ?? '';
+                      return InkWell(
+                        key: Key('preset_chip_$preset'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _onPresetChanged(preset),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFFEFF6FF)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF2563EB)
+                                  : const Color(0xFFE2E8F0),
+                              width: isSelected ? 2.0 : 1.0,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      preset,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: isSelected
+                                            ? const Color(0xFF1D4ED8)
+                                            : const Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                  ),
+                                  if (isSelected) ...[
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF2563EB),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        'Aktif',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                desc,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: Color(0xFF64748B),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      );
+                    }
+
+                    Widget buildCriterionBox(MapEntry<String, String> item) {
+                      final weight = _weights[item.key] ?? 0.0;
+                      final pct = (weight * 100).round();
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$pct%',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF1E293B),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.value,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Header
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.tune_rounded,
+                                          size: 16,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                        SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Pengaturan Rekomendasi Anggota',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF1E293B),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: 3),
+                                    Text(
+                                      'Tentukan prioritas kriteria penilaian rekomendasi anggota tim (SPK SAW)',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Color(0xFF64748B),
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isValid
+                                      ? const Color(0xFFECFDF5)
+                                      : AppColors.error.withAlpha(25),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isValid
+                                        ? const Color(0xFFA7F3D0)
+                                        : AppColors.error,
+                                  ),
+                                ),
+                                child: Text(
+                                  'Total Bobot: ${(sum * 100).round()}%',
+                                  key: const Key('total_saw_weight_badge'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: isValid
+                                        ? const Color(0xFF047857)
+                                        : AppColors.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Dropdown Pilihan Preset Rekomendasi
+                          const Text(
+                            'Pilihan Preset Rekomendasi:',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          DropdownButtonFormField<String>(
+                            value: activePreset,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
+                                ),
+                              ),
+                            ),
+                            items: dropdownPresets.map((preset) {
+                              final desc = _presetDescriptions[preset] ?? '';
+                              return DropdownMenuItem<String>(
+                                value: preset,
+                                child: Text(
+                                  '$preset — $desc',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) _onPresetChanged(val);
+                            },
+                          ),
+                          const SizedBox(height: 10),
+
+                          // 4 Pilihan Kartu Preset (Grid 2x2) + Custom Card
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: buildPresetCard(_officialPresets[0]),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: buildPresetCard(_officialPresets[1]),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: buildPresetCard(_officialPresets[2]),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: buildPresetCard(_officialPresets[3]),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: buildPresetCard('Custom'),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Rincian 5 Kriteria Bobot
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'RINCIAN 5 KRITERIA BOBOT (${activePreset.toUpperCase()}):',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF334155),
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Total Bobot — ${(sum * 100).round()}%',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF047857),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                if (isCustom)
+                                  Column(
+                                    children: _criteriaSummaryOrder.map((item) {
+                                      final weight = _weights[item.key] ?? 0.0;
+                                      final pct = (weight * 100).round();
+                                      final isLocked = _lockedWeights.contains(item.key);
+                                      return Container(
+                                        margin: const EdgeInsets.only(bottom: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isLocked
+                                              ? const Color(0xFFFFFBEB)
+                                              : const Color(0xFFF8FAFC),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: isLocked
+                                                ? const Color(0xFFFCD34D)
+                                                : const Color(0xFFE2E8F0),
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    item.value,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Color(0xFF334155),
+                                                    ),
+                                                  ),
+                                                ),
+                                                InkWell(
+                                                  key: Key('lock_weight_${item.key}'),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  onTap: () => _toggleWeightLock(item.key),
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: isLocked
+                                                          ? const Color(0xFFFEF3C7)
+                                                          : Colors.white,
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(
+                                                        color: isLocked
+                                                            ? const Color(0xFFF59E0B)
+                                                            : const Color(0xFFCBD5E1),
+                                                      ),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          isLocked
+                                                              ? Icons.lock_rounded
+                                                              : Icons.lock_open_rounded,
+                                                          size: 12,
+                                                          color: isLocked
+                                                              ? const Color(0xFFB45309)
+                                                              : const Color(0xFF64748B),
+                                                        ),
+                                                        const SizedBox(width: 4),
+                                                        Text(
+                                                          isLocked ? 'Terkunci' : 'Kunci',
+                                                          style: TextStyle(
+                                                            fontSize: 10.5,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: isLocked
+                                                                ? const Color(0xFFB45309)
+                                                                : const Color(0xFF64748B),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: isLocked
+                                                        ? const Color(0xFFFEF3C7)
+                                                        : const Color(0xFFEFF6FF),
+                                                    borderRadius:
+                                                        BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    '$pct%',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: isLocked
+                                                          ? const Color(0xFFB45309)
+                                                          : const Color(0xFF2563EB),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            SliderTheme(
+                                              data: SliderTheme.of(context)
+                                                  .copyWith(
+                                                activeTrackColor: isLocked
+                                                    ? const Color(0xFFD97706)
+                                                    : const Color(0xFF2563EB),
+                                                thumbColor: isLocked
+                                                    ? const Color(0xFFD97706)
+                                                    : const Color(0xFF2563EB),
+                                                inactiveTrackColor:
+                                                    const Color(0xFFE2E8F0),
+                                                trackHeight: 3.5,
+                                                thumbShape:
+                                                    const RoundSliderThumbShape(
+                                                  enabledThumbRadius: 7,
+                                                ),
+                                              ),
+                                              child: Slider(
+                                                key: Key('slider_${item.key}'),
+                                                value: weight.clamp(0.0, 1.0),
+                                                min: 0.0,
+                                                max: 1.0,
+                                                divisions: 20,
+                                                onChanged: isLocked
+                                                    ? null
+                                                    : (val) =>
+                                                        _onWeightSliderChanged(
+                                                            item.key, val),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }).toList(),
+                                  )
+                                else
+                                  LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    if (constraints.maxWidth >= 460) {
+                                      return Row(
+                                        children: [
+                                          for (
+                                            var i = 0;
+                                            i < _criteriaSummaryOrder.length;
+                                            i++
+                                          ) ...[
+                                            if (i > 0) const SizedBox(width: 6),
+                                            Expanded(
+                                              child: buildCriterionBox(
+                                                _criteriaSummaryOrder[i],
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      );
+                                    }
+                                    return Column(
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: buildCriterionBox(
+                                                _criteriaSummaryOrder[0],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: buildCriterionBox(
+                                                _criteriaSummaryOrder[1],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: buildCriterionBox(
+                                                _criteriaSummaryOrder[2],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: buildCriterionBox(
+                                                _criteriaSummaryOrder[3],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: buildCriterionBox(
+                                                _criteriaSummaryOrder[4],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },

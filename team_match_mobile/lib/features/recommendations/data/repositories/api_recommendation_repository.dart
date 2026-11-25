@@ -11,31 +11,44 @@ class ApiRecommendationRepository implements RecommendationRepository {
     required Project project,
     required List<StudentProfile> allCandidates,
     String? preset,
+    Map<String, double>? customWeights,
   }) async {
-    try {
-      final queryParam =
-          preset != null ? '?preset=${Uri.encodeComponent(preset)}' : '';
-      final res = await ApiService.get(
-        '/recommendations/candidates/${project.id}$queryParam',
-      );
-      final List<dynamic> list = res['data'] ?? [];
-      if (list.isNotEmpty) {
-        return list
-            .map(
-              (item) =>
-                  Recommendation.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList();
-      }
-    } catch (_) {}
+    if (customWeights == null) {
+      try {
+        final queryParam =
+            preset != null ? '?preset=${Uri.encodeComponent(preset)}' : '';
+        final res = await ApiService.get(
+          '/recommendations/candidates/${project.id}$queryParam',
+        );
+        final List<dynamic> list = res['data'] ?? [];
+        if (list.isNotEmpty) {
+          return list
+              .map(
+                (item) =>
+                    Recommendation.fromJson(Map<String, dynamic>.from(item)),
+              )
+              .toList();
+        }
+      } catch (_) {}
+    }
 
-    // Fallback: hitung secara lokal menggunakan SawEngine jika offline / saat test
+    // Fallback / Custom SAW: hitung secara lokal menggunakan SawEngine
     final eligibleCandidates = allCandidates
         .where((c) => c.id != project.ownerId)
         .toList();
 
     List<CriterionConfig>? customCriteria;
-    if (preset != null && SawEngine.defaultWeightPresets.containsKey(preset)) {
+    if (customWeights != null) {
+      customCriteria = SawEngine.defaultCriteria.map((c) {
+        return CriterionConfig(
+          key: c.key,
+          label: c.label,
+          weight: customWeights[c.key] ?? c.weight,
+          type: c.type,
+        );
+      }).toList();
+    } else if (preset != null &&
+        SawEngine.defaultWeightPresets.containsKey(preset)) {
       final weights = SawEngine.defaultWeightPresets[preset]!;
       customCriteria = SawEngine.defaultCriteria.map((c) {
         return CriterionConfig(

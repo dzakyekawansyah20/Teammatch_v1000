@@ -25,6 +25,7 @@ class RecommendationProvider extends ChangeNotifier {
     required Project project,
     required List<StudentProfile> allProfiles,
     String? preset,
+    Map<String, double>? customWeights,
   }) async {
     _selectedProject = project;
     _isLoading = true;
@@ -37,6 +38,7 @@ class RecommendationProvider extends ChangeNotifier {
             project: project,
             allCandidates: allProfiles,
             preset: preset,
+            customWeights: customWeights,
           );
     } catch (e) {
       _errorMessage = e.toString();
@@ -46,7 +48,17 @@ class RecommendationProvider extends ChangeNotifier {
     }
   }
 
-  void selectProject(Project project, List<StudentProfile> allProfiles, {String? preset}) {
-    fetchRecommendations(project: project, allProfiles: allProfiles, preset: preset);
+  void selectProject(
+    Project project,
+    List<StudentProfile> allProfiles, {
+    String? preset,
+    Map<String, double>? customWeights,
+  }) {
+    fetchRecommendations(
+      project: project,
+      allProfiles: allProfiles,
+      preset: preset,
+      customWeights: customWeights,
+    );
   }
 }

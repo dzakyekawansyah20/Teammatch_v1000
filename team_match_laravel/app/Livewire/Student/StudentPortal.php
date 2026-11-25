@@ -101,6 +101,8 @@ class StudentPortal extends Component
         'experience' => 0.25,
         'gpa' => 0.05,
     ];
+    public array $lockedSawWeights = [];
+    public array $lockedFormWeights = [];
 
     // Invite Candidate Modal
     public ?string $inviteCandidateTargetId = null;
@@ -585,6 +587,16 @@ class StudentPortal extends Component
     // SAW Weight Presets
     public function setSawPreset(string $preset)
     {
+        $rawLower = strtolower(trim($preset));
+        if ($rawLower === 'kustom' || $rawLower === 'custom') {
+            $this->sawWeightPreset = 'Kustom';
+            if (empty($this->customSawWeights)) {
+                $this->customSawWeights = SawCalculationService::getPresetWeights('Standar Berimbang');
+            }
+            $this->showToast("Mode filter 'Custom SAW' aktif. Geser slider bobot sesuai kebutuhan.");
+            return;
+        }
+
         $normalized = SawCalculationService::normalizePresetName($preset);
         $this->sawWeightPreset = $normalized;
         $this->customSawWeights = SawCalculationService::getPresetWeights($normalized);
@@ -600,20 +612,199 @@ class StudentPortal extends Component
         $this->showToast("Preset bobot '{$normalized}' diterapkan!");
     }
 
+    public function toggleSawWeightLock(string $key)
+    {
+        $allKeys = ['skill_match', 'study_program_match', 'availability', 'experience', 'gpa'];
+        if (!in_array($key, $allKeys, true)) {
+            return;
+        }
+        if (in_array($key, $this->lockedSawWeights, true)) {
+            $this->lockedSawWeights = array_values(array_diff($this->lockedSawWeights, [$key]));
+        } else {
+            $this->lockedSawWeights[] = $key;
+        }
+    }
+
+    public function toggleFormWeightLock(string $key)
+    {
+        $allKeys = ['skill_match', 'study_program_match', 'availability', 'experience', 'gpa'];
+        if (!in_array($key, $allKeys, true)) {
+            return;
+        }
+        if (in_array($key, $this->lockedFormWeights, true)) {
+            $this->lockedFormWeights = array_values(array_diff($this->lockedFormWeights, [$key]));
+        } else {
+            $this->lockedFormWeights[] = $key;
+        }
+    }
+
+    public function updateCustomSawWeight(string $key, int $percent)
+    {
+        if (in_array($key, $this->lockedSawWeights, true)) {
+            return;
+        }
+        if (empty($this->customSawWeights)) {
+            $this->customSawWeights = SawCalculationService::getPresetWeights('Standar Berimbang');
+        }
+        $rebalanced = $this->rebalanceSawWeights($this->customSawWeights, $key, $percent, $this->lockedSawWeights);
+        if ($rebalanced !== null) {
+            $this->sawWeightPreset = 'Kustom';
+            $this->customSawWeights = $rebalanced;
+        }
+    }
+
+    public function updateFormCustomWeight(string $key, int $percent)
+    {
+        if (in_array($key, $this->lockedFormWeights, true)) {
+            return;
+        }
+        if (empty($this->formCriteriaWeights)) {
+            $this->formCriteriaWeights = SawCalculationService::getPresetWeights('Standar Berimbang');
+        }
+        $rebalanced = $this->rebalanceSawWeights($this->formCriteriaWeights, $key, $percent, $this->lockedFormWeights);
+        if ($rebalanced !== null) {
+            $this->formPreset = 'Custom';
+            $this->formCriteriaWeights = $rebalanced;
+        }
+    }
+
+    private function rebalanceSawWeights(array $currentWeights, string $key, int $percent, array $lockedKeys = []): ?array
+    {
+        $allKeys = ['skill_match', 'study_program_match', 'availability', 'experience', 'gpa'];
+        if (!in_array($key, $allKeys, true)) {
+            return null;
+        }
+
+        $lockedOtherKeys = array_values(array_filter($allKeys, fn ($k) => $k !== $key && in_array($k, $lockedKeys, true)));
+        $unlockedOtherKeys = array_values(array_filter($allKeys, fn ($k) => $k !== $key && !in_array($k, $lockedKeys, true)));
+
+        $allocatedUnits = [];
+        $lockedOtherUnitsSum = 0;
+        foreach ($lockedOtherKeys as $k) {
+            $u = max(0, min(20, (int) round(((float) ($currentWeights[$k] ?? 0.0) * 100) / 5)));
+            $allocatedUnits[$k] = $u;
+            $lockedOtherUnitsSum += $u;
+        }
+
+        $maxAvailableForChanged = max(0, 20 - $lockedOtherUnitsSum);
+        if (empty($unlockedOtherKeys)) {
+            // Semua kriteria lain terkunci, nilai kriteria ini harus sama dengan sisa agar total tetap 100%
+            $newUnits = $maxAvailableForChanged;
+        } else {
+            $newUnits = max(0, min($maxAvailableForChanged, (int) round($percent / 5)));
+        }
+
+        $allocatedUnits[$key] = $newUnits;
+        $remainingUnits = max(0, $maxAvailableForChanged - $newUnits);
+
+        $currentOtherUnits = [];
+        $currentOtherUnitsSum = 0;
+        foreach ($unlockedOtherKeys as $k) {
+            $u = max(0, min(20, (int) round(((float) ($currentWeights[$k] ?? 0.0) * 100) / 5)));
+            $currentOtherUnits[$k] = $u;
+            $currentOtherUnitsSum += $u;
+        }
+
+        if (!empty($unlockedOtherKeys)) {
+            if ($remainingUnits <= 0) {
+                foreach ($unlockedOtherKeys as $k) {
+                    $allocatedUnits[$k] = 0;
+                }
+            } elseif ($currentOtherUnitsSum === 0) {
+                $base = intdiv($remainingUnits, count($unlockedOtherKeys));
+                $rem = $remainingUnits % count($unlockedOtherKeys);
+                foreach ($unlockedOtherKeys as $idx => $k) {
+                    $allocatedUnits[$k] = $base + ($idx < $rem ? 1 : 0);
+                }
+            } else {
+                $sumAllocated = 0;
+                $largestKey = null;
+                $maxVal = -1;
+
+                foreach ($unlockedOtherKeys as $k) {
+                    $oldU = $currentOtherUnits[$k];
+                    $scaled = (int) round(($oldU * $remainingUnits) / $currentOtherUnitsSum);
+                    $allocatedUnits[$k] = $scaled;
+                    $sumAllocated += $scaled;
+                    if ($scaled > $maxVal) {
+                        $maxVal = $scaled;
+                        $largestKey = $k;
+                    }
+                }
+
+                $diff = $remainingUnits - $sumAllocated;
+                if ($diff > 0 && $largestKey !== null) {
+                    $allocatedUnits[$largestKey] = min(20, $allocatedUnits[$largestKey] + $diff);
+                } elseif ($diff < 0) {
+                    $toDeduct = -$diff;
+                    $sortedKeys = $unlockedOtherKeys;
+                    usort($sortedKeys, fn ($a, $b) => $allocatedUnits[$b] <=> $allocatedUnits[$a]);
+                    foreach ($sortedKeys as $k) {
+                        if ($toDeduct <= 0) {
+                            break;
+                        }
+                        $cur = $allocatedUnits[$k];
+                        $deduct = min($cur, $toDeduct);
+                        $allocatedUnits[$k] = $cur - $deduct;
+                        $toDeduct -= $deduct;
+                    }
+                }
+            }
+        }
+
+        $newWeights = [];
+        foreach ($allKeys as $k) {
+            $newWeights[$k] = round((($allocatedUnits[$k] ?? 0) * 5) / 100.0, 2);
+        }
+
+        return $newWeights;
+    }
+
     public function updatedSawProjectId($value)
     {
-        $proj = Project::find($value);
+        $proj = Project::with('projectCriteria.criterion')->find($value);
         if ($proj) {
-            $normalized = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
-            $this->sawWeightPreset = $normalized;
-            $this->customSawWeights = SawCalculationService::getPresetWeights($normalized);
+            $rawPreset = strtolower(trim((string) ($proj->preset_rekomendasi ?? '')));
+            if (in_array($rawPreset, ['custom', 'kustom'], true)) {
+                $this->sawWeightPreset = 'Kustom';
+                $loaded = $this->extractFiveSawWeights($proj);
+                $this->customSawWeights = $loaded ?: SawCalculationService::getPresetWeights('Standar Berimbang');
+            } else {
+                $normalized = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
+                $this->sawWeightPreset = $normalized;
+                $this->customSawWeights = SawCalculationService::getPresetWeights($normalized);
+            }
         }
     }
 
     public function updatedFormPreset($value)
     {
+        $rawLower = strtolower(trim((string) $value));
+        if (in_array($rawLower, ['custom', 'kustom'], true)) {
+            $this->formPreset = 'Custom';
+            if (empty($this->formCriteriaWeights)) {
+                $this->formCriteriaWeights = SawCalculationService::getPresetWeights('Standar Berimbang');
+            }
+            return;
+        }
         $this->formPreset = SawCalculationService::normalizePresetName($value);
         $this->formCriteriaWeights = SawCalculationService::getPresetWeights($this->formPreset);
+    }
+
+    private function extractFiveSawWeights(Project $proj): array
+    {
+        $raw = $proj->criteria_weights ?? [];
+        if (empty($raw)) {
+            return [];
+        }
+        $defaults = SawCalculationService::getPresetWeights('Standar Berimbang');
+        $mapped = [];
+        foreach (array_keys($defaults) as $k) {
+            if (isset($raw[$k])) {
+                $mapped[$k] = (float) $raw[$k];
+            }
+        }
+        return count($mapped) === 5 ? $mapped : [];
     }
 
     // Saw Breakdown Modal
@@ -653,8 +844,15 @@ class StudentPortal extends Component
                 $this->formProdi = $proj->jurusan ?: ($proj->prodi ?: 'TRPL');
                 $this->formTargetPrograms = [$this->formProdi];
                 $this->formTargetCohorts = $proj->target_cohorts ?: ($curr?->cohort ? [$curr->cohort] : [2022]);
-                $this->formPreset = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
-                $this->formCriteriaWeights = SawCalculationService::getPresetWeights($this->formPreset);
+                $rawPreset = strtolower(trim((string) ($proj->preset_rekomendasi ?? '')));
+                if (in_array($rawPreset, ['custom', 'kustom'], true)) {
+                    $this->formPreset = 'Custom';
+                    $loaded = $this->extractFiveSawWeights($proj);
+                    $this->formCriteriaWeights = $loaded ?: SawCalculationService::getPresetWeights('Standar Berimbang');
+                } else {
+                    $this->formPreset = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
+                    $this->formCriteriaWeights = SawCalculationService::getPresetWeights($this->formPreset);
+                }
             }
         } else {
             $this->editingProjectId = null;
@@ -691,9 +889,14 @@ class StudentPortal extends Component
         }
         $targetSlots = max(1, (int) ($this->formMemberSlots ?: 4));
 
-        $presetNorm = SawCalculationService::normalizePresetName($this->formPreset);
-        if (!in_array($presetNorm, ['Standar Berimbang', 'Fokus Akademik', 'Fokus Portofolio', 'Fokus Keahlian'])) {
-            $presetNorm = 'Standar Berimbang';
+        $isCustomPreset = in_array(strtolower(trim($this->formPreset)), ['custom', 'kustom'], true);
+        if ($isCustomPreset) {
+            $presetNorm = 'Custom';
+        } else {
+            $presetNorm = SawCalculationService::normalizePresetName($this->formPreset);
+            if (!in_array($presetNorm, ['Standar Berimbang', 'Fokus Akademik', 'Fokus Portofolio', 'Fokus Keahlian'])) {
+                $presetNorm = 'Standar Berimbang';
+            }
         }
 
         if ($this->editingProjectId) {
@@ -718,7 +921,9 @@ class StudentPortal extends Component
 
                     MemberCriteria::where('proyek_id', $proj->id)->delete();
                     $this->saveMemberCriteriaSlots($proj->id, $skills, $targetSlots);
+                    $this->saveCustomProjectCriteria($proj->id, $presetNorm);
                 });
+                Cache::increment("saw_project_ver_{$proj->id}");
                 $this->showToast("Proyek '{$this->formTitle}' berhasil diperbarui!");
             }
         } else {
@@ -742,6 +947,7 @@ class StudentPortal extends Component
                 $project = Project::create($createData);
 
                 $this->saveMemberCriteriaSlots($project->id, $skills, $targetSlots);
+                $this->saveCustomProjectCriteria($project->id, $presetNorm);
 
                 ProjectMember::create([
                     'proyek_id' => $project->id,
@@ -757,6 +963,31 @@ class StudentPortal extends Component
 
         $this->closeAllModals();
         $this->activeTab = 'my-projects';
+    }
+
+    protected function saveCustomProjectCriteria(int $projectId, string $presetNorm): void
+    {
+        if (!Schema::hasTable('kriteria_proyek') || !Schema::hasTable('kriteria')) {
+            return;
+        }
+        ProjectCriteria::where('proyek_id', $projectId)->delete();
+        if ($presetNorm !== 'Custom') {
+            return;
+        }
+        $weights = !empty($this->formCriteriaWeights)
+            ? $this->formCriteriaWeights
+            : SawCalculationService::getPresetWeights('Standar Berimbang');
+        foreach ($weights as $key => $val) {
+            $crit = Criterion::firstOrCreate(
+                ['nama_kriteria' => $key],
+                ['bobot_default' => (float) $val, 'tipe' => 'benefit']
+            );
+            ProjectCriteria::create([
+                'proyek_id' => $projectId,
+                'kriteria_id' => $crit->id,
+                'bobot' => (float) $val,
+            ]);
+        }
     }
 
     protected function saveMemberCriteriaSlots(int $projectId, array $skills, int $targetSlots): void

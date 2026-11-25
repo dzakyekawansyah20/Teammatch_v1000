@@ -349,5 +349,24 @@ void main() {
       expect(rankedMax80[1].normalizedScores['experience'], closeTo(0.60, 0.0001));
       expect(rankedMax80[2].normalizedScores['experience'], closeTo(0.0, 0.0001));
     });
+
+    test('14. Kunci bobot (rebalanceWeights) menjaga kriteria terkunci tetap utuh dan total 100%', () {
+      final start = Map<String, double>.from(
+        SawEngine.defaultWeightPresets['Standar Berimbang']!,
+      );
+      // Kunci IPK (0.05) dan Portofolio (0.25), lalu naikkan Skill ke 0.50
+      final updated = SawEngine.rebalanceWeights(
+        start,
+        'skill_match',
+        0.50,
+        lockedKeys: {'gpa', 'experience'},
+      );
+
+      expect(updated['gpa'], 0.05);
+      expect(updated['experience'], 0.25);
+      expect(updated['skill_match'], 0.50);
+      final total = updated.values.fold<double>(0.0, (a, b) => a + b);
+      expect(total, closeTo(1.0, 0.0001));
+    });
   });
 }
