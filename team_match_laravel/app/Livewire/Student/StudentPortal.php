@@ -1433,10 +1433,19 @@ class StudentPortal extends Component
     public function render()
     {
         $studentId = $this->currentStudentId !== '' ? $this->currentStudentId : null;
-        $currentStudent = $studentId
-            ? Student::with(['user', 'profile'])->find($studentId)
-            : null;
-        $allStudents = Student::with(['user', 'profile'])->get();
+        $needsAllStudents = in_array($this->activeTab, ['recommendations', 'chat'], true)
+            || !empty($this->selectedCandidateId)
+            || !empty($this->breakdownCandidateId);
+
+        if ($needsAllStudents) {
+            $allStudents = Student::with(['user', 'profile'])->get();
+            $currentStudent = $studentId ? $allStudents->firstWhere('id', (int) $studentId) : null;
+        } else {
+            $allStudents = collect();
+            $currentStudent = $studentId
+                ? Student::with(['user', 'profile'])->find($studentId)
+                : null;
+        }
         $projects = Project::with(['owner.student', 'category', 'team', 'memberCriteria', 'projectCriteria.criterion'])
             ->withCount([
                 'joinRequests as filled_slots_count' => fn ($q) => $q->whereIn('status', ['diterima', 'accepted']),
@@ -1626,9 +1635,9 @@ class StudentPortal extends Component
                     ->map('strval')
                     ->toArray();
             } else {
-                $p = DB::table('profil')->where('user_id', (int) $studentId)->first();
-                if ($p && !empty($p->pengalaman)) {
-                    $dec = json_decode($p->pengalaman, true);
+                $rawPengalaman = $currentStudent?->profile?->pengalaman;
+                if (!empty($rawPengalaman)) {
+                    $dec = json_decode($rawPengalaman, true);
                     if (is_array($dec) && isset($dec['bookmarks']) && is_array($dec['bookmarks'])) {
                         $bookmarkedProjectIds = array_map('strval', $dec['bookmarks']);
                     }
@@ -1644,28 +1653,37 @@ class StudentPortal extends Component
         $currentChatMessages = collect();
 
         if ($this->activeTab === 'chat') {
+            $lastMessageByPartner = [];
+            $unreadCountByPartner = [];
+            if ($studentId) {
+                $sid = (int) $studentId;
+                $allMyMessages = Message::where('pengirim_id', $sid)
+                    ->orWhere('penerima_id', $sid)
+                    ->orderByDesc('waktu')
+                    ->get();
+
+                foreach ($allMyMessages as $msg) {
+                    $partnerId = ((int) $msg->pengirim_id === $sid)
+                        ? (int) $msg->penerima_id
+                        : (int) $msg->pengirim_id;
+
+                    if (!isset($lastMessageByPartner[$partnerId])) {
+                        $lastMessageByPartner[$partnerId] = $msg;
+                    }
+                    if ((int) $msg->penerima_id === $sid && !$msg->dibaca) {
+                        $unreadCountByPartner[$partnerId] = ($unreadCountByPartner[$partnerId] ?? 0) + 1;
+                    }
+                }
+            }
+
             $chatPartners = $allStudents
                 ->reject(fn (Student $student) => $studentId !== null && $student->id === (int) $studentId)
-                ->map(function (Student $student) use ($studentId) {
-                    $lastMessage = $studentId
-                        ? Message::where(function ($query) use ($student, $studentId) {
-                            $query->where('pengirim_id', (int) $studentId)->where('penerima_id', (int) $student->id);
-                        })->orWhere(function ($query) use ($student, $studentId) {
-                            $query->where('pengirim_id', (int) $student->id)->where('penerima_id', (int) $studentId);
-                        })->orderByDesc('waktu')->first()
-                        : null;
-
-                    $unreadCount = $studentId
-                        ? Message::where('pengirim_id', (int) $student->id)
-                            ->where('penerima_id', (int) $studentId)
-                            ->where('dibaca', false)
-                            ->count()
-                        : 0;
-
+                ->map(function (Student $student) use ($lastMessageByPartner, $unreadCountByPartner) {
+                    $pid = (int) $student->id;
                     return [
                         'student' => $student,
-                        'lastMessage' => $lastMessage,
-                        'unreadCount' => $unreadCount,
+                        'lastMessage' => $lastMessageByPartner[$pid] ?? null,
+                        'unreadCount' => $unreadCountByPartner[$pid] ?? 0,
                         'isPinned' => in_array((string) $student->id, array_map('strval', $this->pinnedChatUserIds), true),
                     ];
                 });

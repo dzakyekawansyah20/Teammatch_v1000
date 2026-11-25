@@ -12,7 +12,7 @@
         || $cancelInvModalId
         || $inviteCandidateTargetId;
 @endphp
-<div @if(!$hasOpenModal) wire:poll.10s.visible @endif>
+<div @if(!$hasOpenModal) wire:poll.15s.visible @endif>
 @if($currentStudent)
 <div class="app-layout">
     <!-- Student Sidebar Navigation -->
