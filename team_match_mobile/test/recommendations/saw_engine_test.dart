@@ -339,14 +339,15 @@ void main() {
       expect(ranked[2].normalizedScores['experience'], closeTo(0.6, 0.0001));
       expect(ranked[3].normalizedScores['experience'], closeTo(0.0, 0.0001));
 
-      // Jika kandidat tertinggi hanya memiliki 3 portofolio (nilai 80), r_ij = 80 / 80 = 1.0
+      // Jika kandidat tertinggi hanya memiliki 3 portofolio (0.80), tetap 0.80 (80%), bukan 100%
       final rankedMax80 = SawEngine.rankCandidates(
         candidates: [c0, c1, c3],
         project: testProject,
       );
       expect(rankedMax80[0].candidateId, 'c3');
-      expect(rankedMax80[0].normalizedScores['experience'], closeTo(1.0, 0.0001));
-      expect(rankedMax80[1].normalizedScores['experience'], closeTo(0.75, 0.0001));
+      expect(rankedMax80[0].normalizedScores['experience'], closeTo(0.80, 0.0001));
+      expect(rankedMax80[1].normalizedScores['experience'], closeTo(0.60, 0.0001));
+      expect(rankedMax80[2].normalizedScores['experience'], closeTo(0.0, 0.0001));
     });
   });
 }

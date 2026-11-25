@@ -65,10 +65,11 @@ class PortfolioScoreTest extends TestCase
         $this->assertEqualsWithDelta(0.6, $ranks[2]['normalizedValues']['experience'], 0.0001);
         $this->assertEqualsWithDelta(0.0, $ranks[3]['normalizedValues']['experience'], 0.0001);
 
-        // Jika kandidat tertinggi hanya punya 3 portofolio (80), normalisasi tetap 80/80 = 1.0
+        // Jika kandidat tertinggi hanya punya 3 portofolio (0.80), tetap 0.80 (80%), bukan 100%
         $ranksMax80 = SawCalculationService::rankCandidates([$c0, $c1, $c3], $project);
         $this->assertSame(3, $ranksMax80[0]['student']->id);
-        $this->assertEqualsWithDelta(1.0, $ranksMax80[0]['normalizedValues']['experience'], 0.0001);
-        $this->assertEqualsWithDelta(0.75, $ranksMax80[1]['normalizedValues']['experience'], 0.0001);
+        $this->assertEqualsWithDelta(0.80, $ranksMax80[0]['normalizedValues']['experience'], 0.0001);
+        $this->assertEqualsWithDelta(0.60, $ranksMax80[1]['normalizedValues']['experience'], 0.0001);
+        $this->assertEqualsWithDelta(0.0, $ranksMax80[2]['normalizedValues']['experience'], 0.0001);
     }
 }

@@ -1040,6 +1040,8 @@ class StudentPortal extends Component
                 }
             });
 
+            Cache::increment('saw_global_ver');
+
             // 5. Hapus avatar lama hanya jika berhasil disimpan dan berbeda
             if ($newAvatarRelativePath !== null && !empty($oldAvatar) && !str_starts_with($oldAvatar, 'http') && str_contains($oldAvatar, 'uploads/avatars/')) {
                 $oldFile = public_path($oldAvatar);
@@ -1092,6 +1094,7 @@ class StudentPortal extends Component
                     }
                 }
                 DB::table('profil')->where('user_id', $userId)->update(['portofolio' => json_encode(array_values($filtered))]);
+                Cache::increment('saw_global_ver');
                 $this->showToast('Portofolio berhasil dihapus.');
             }
         }
@@ -1302,8 +1305,9 @@ class StudentPortal extends Component
                 ? $this->customSawWeights
                 : SawCalculationService::getPresetWeights($sawProject->preset_rekomendasi ?? 'Standar Berimbang');
 
+            $globalVer = (int) Cache::get('saw_global_ver', 1);
             $sawVer = (int) Cache::get("saw_project_ver_{$sawProject->id}", 1);
-            $cacheKey = 'saw_rank_' . $sawProject->id . '_v' . $sawVer . '_' . md5(json_encode([$excludedIds, $activeWeights]));
+            $cacheKey = 'saw_rank_' . $sawProject->id . '_g' . $globalVer . '_v' . $sawVer . '_' . md5(json_encode([$excludedIds, $activeWeights]));
 
             $cachedRows = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($candidates, $sawProject, $activeWeights) {
                 $ranked = SawCalculationService::rankCandidates($candidates, $sawProject, $activeWeights);

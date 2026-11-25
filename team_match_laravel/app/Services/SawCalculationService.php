@@ -237,6 +237,13 @@ class SawCalculationService
         $minPerCriterion = [];
 
         foreach ($criteria as $crit) {
+            if ($crit['key'] === 'experience') {
+                // Skala maksimum tetap 1.00 (5+ portofolio) agar 1-2 portofolio = 60% dan 3-4 = 80%, bukan 100%
+                $maxPerCriterion[$crit['key']] = 1.0;
+                $minPerCriterion[$crit['key']] = 0.0;
+                continue;
+            }
+
             $maxVal = 0.0;
             $minVal = INF;
 
