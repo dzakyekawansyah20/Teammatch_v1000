@@ -430,6 +430,18 @@ class CollaborationController extends Controller
             return response()->json(['success' => false, 'message' => 'Tidak dapat mengundang pemilik proyek sendiri'], 422);
         }
 
+        $invitedStudent = Student::with('profile')->find($invitedStudentId);
+        if (!$invitedStudent) {
+            return response()->json(['success' => false, 'message' => 'Mahasiswa target tidak ditemukan'], 404);
+        }
+
+        if (strtolower($invitedStudent->availability) === 'sibuk') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim undangan. Mahasiswa sedang berstatus sibuk dan tidak menerima ajakan bergabung saat ini.',
+            ], 422);
+        }
+
         if ($project->remaining_slots <= 0) {
             return response()->json([
                 'success' => false,
@@ -577,25 +589,99 @@ class CollaborationController extends Controller
             return response()->json(['success' => false, 'message' => 'Mahasiswa tidak ditemukan'], 404);
         }
 
-        $projects = Project::with(['owner.student', 'category', 'team', 'memberCriteria'])->get();
-        $openProjects = $projects->filter(fn($p) => $p->status === 'open' || $p->status === 'aktif')->values();
+        // 1. Ambil proyek dengan eager loading dan hitung slot terisi aktual
+        $projects = Project::with(['owner.student', 'category', 'team', 'memberCriteria', 'projectCriteria.criterion'])
+            ->withCount([
+                'joinRequests as filled_slots_count' => fn ($q) => $q->whereIn('status', ['diterima', 'accepted']),
+            ])
+            ->get();
 
-        $ranked = SawCalculationService::rankProjectsForStudent($student, $openProjects);
+        // 2. ID proyek di mana mahasiswa sudah menjadi anggota
+        $joinedProjectIds = JoinRequest::where('user_id', $studentId)
+            ->whereIn('status', ['diterima', 'accepted'])
+            ->pluck('proyek_id')
+            ->map(fn($id) => (int) $id)
+            ->toArray();
+
+        // 3. ID proyek di mana mahasiswa memiliki undangan aktif yang belum direspon
+        $pendingInvitedProjectIds = JoinRequest::where('user_id', $studentId)
+            ->where('jenis_pengajuan', 'undangan')
+            ->whereIn('status', ['menunggu', 'pending'])
+            ->pluck('proyek_id')
+            ->map(fn($id) => (int) $id)
+            ->toArray();
+
+        // 4. Terapkan filter kelayakan sebelum perhitungan SAW
+        $eligibleProjects = $projects->filter(function (Project $p) use ($studentId, $joinedProjectIds, $pendingInvitedProjectIds) {
+            // Proyek harus aktif / open
+            $isActive = in_array($p->status, ['open', 'aktif'], true)
+                || in_array($p->getRawOriginal('status'), ['open', 'aktif'], true);
+            if (!$isActive) {
+                return false;
+            }
+
+            // Slot anggota masih tersedia (tidak penuh)
+            if ($p->member_slots <= 0 || $p->filled_slots >= $p->member_slots || $p->remaining_slots <= 0) {
+                return false;
+            }
+
+            // Bukan proyek milik sendiri
+            if ((int) $p->pembuat_id === $studentId) {
+                return false;
+            }
+
+            // Belum menjadi anggota
+            if (in_array((int) $p->id, $joinedProjectIds, true)) {
+                return false;
+            }
+
+            // Tidak sedang memiliki undangan aktif
+            if (in_array((int) $p->id, $pendingInvitedProjectIds, true)) {
+                return false;
+            }
+
+            return true;
+        })->values();
+
+        $ranked = SawCalculationService::rankProjectsForStudent($student, $eligibleProjects);
 
         $data = array_map(function ($item) {
             $p = $item['project'];
             return [
+                'id' => (string) $p->id,
                 'project_id' => (string) $p->id,
                 'title' => $p->title,
+                'nama_proyek' => $p->title,
                 'description' => $p->description,
+                'deskripsi' => $p->description,
                 'category' => $p->category,
+                'nama_kategori' => $p->category,
                 'owner_id' => (string) $p->owner_id,
+                'pembuat_id' => (string) $p->owner_id,
                 'owner_name' => $p->owner_name,
+                'nama_pembuat' => $p->owner_name,
+                'prodi' => $p->prodi,
+                'jurusan' => $p->prodi,
+                'member_slots' => (int) $p->member_slots,
+                'filled_slots' => (int) $p->filled_slots,
+                'remaining_slots' => (int) $p->remaining_slots,
+                'required_skills' => $p->required_skills ?? [],
+                'target_programs' => $p->target_programs ?? [],
+                'poster_url' => $p->poster_url,
+                'min_gpa' => isset($p->min_gpa) ? (float) $p->min_gpa : null,
+                'status' => $p->status,
+                'preset' => $p->preset_rekomendasi ?? 'Standar Berimbang',
+                'preset_rekomendasi' => $p->preset_rekomendasi ?? 'Standar Berimbang',
                 'score' => $item['score'],
+                'saw_score' => $item['score'],
                 'match_percentage' => $item['matchPercentage'],
                 'matched_skills' => $item['matchedSkills'],
                 'match_reason' => $item['matchReason'],
                 'criterion_contributions' => $item['criterionContributions'],
+                'criterion_scores' => $item['rawValues'],
+                'raw_values' => $item['rawValues'],
+                'normalized_scores' => $item['normalizedValues'],
+                'normalized_values' => $item['normalizedValues'],
             ];
         }, $ranked);
 

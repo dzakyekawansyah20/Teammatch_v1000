@@ -91,6 +91,7 @@ class StudentPortal extends Component
     public int $formMemberSlots = 4;
     public string $formDeadline = '';
     public string $formPosterUrl = '';
+    public $formPosterFile = null;
     public string $formRequiredSkillsInput = '';
     public array $formTargetPrograms = ['TRPL'];
     public array $formTargetCohorts = [2022];
@@ -436,6 +437,12 @@ class StudentPortal extends Component
     // Invitations
     public function openInviteCandidateModal(string $candidateId)
     {
+        $targetStudent = Student::with('profile')->find($candidateId);
+        if ($targetStudent && strtolower($targetStudent->availability) === 'sibuk') {
+            $this->showToast('Mahasiswa sedang berstatus sibuk dan tidak menerima ajakan bergabung.', 'warning');
+            return;
+        }
+
         $this->inviteCandidateTargetId = $candidateId;
         $myProjs = Project::where('pembuat_id', $this->currentStudentId)->get();
         if ($myProjs->isNotEmpty()) {
@@ -469,6 +476,17 @@ class StudentPortal extends Component
 
         if ((int) $this->inviteCandidateTargetId === (int) auth()->id()) {
             $this->showToast('Anda tidak dapat mengundang diri Anda sendiri.', 'warning');
+            return;
+        }
+
+        $targetStudent = Student::with('profile')->find($this->inviteCandidateTargetId);
+        if (!$targetStudent) {
+            $this->showToast('Mahasiswa target tidak ditemukan.', 'warning');
+            return;
+        }
+
+        if (strtolower($targetStudent->availability) === 'sibuk') {
+            $this->showToast('Gagal mengirim undangan. Mahasiswa sedang berstatus sibuk dan tidak menerima ajakan bergabung saat ini.', 'error');
             return;
         }
 
@@ -635,6 +653,37 @@ class StudentPortal extends Component
         $this->selectedCandidateId = $id;
     }
 
+    public function removePosterImage(): void
+    {
+        $this->formPosterFile = null;
+        $this->formPosterUrl = '';
+    }
+
+    public function toggleTargetProgram(string $prodi): void
+    {
+        $prodi = strtoupper(trim($prodi));
+        $validProdis = ['TRPL', 'TRI', 'TRE', 'MI'];
+        if (!in_array($prodi, $validProdis, true)) {
+            return;
+        }
+
+        if (in_array($prodi, $this->formTargetPrograms, true)) {
+            // Minimal 1 prodi harus terpilih
+            if (count($this->formTargetPrograms) > 1) {
+                $this->formTargetPrograms = array_values(array_filter($this->formTargetPrograms, fn($p) => $p !== $prodi));
+            } else {
+                $this->showToast('Minimal 1 Program Studi harus dipilih.', 'warning');
+            }
+        } else {
+            // Maksimal 4 prodi
+            if (count($this->formTargetPrograms) < 4) {
+                $this->formTargetPrograms[] = $prodi;
+            }
+        }
+
+        $this->formProdi = implode(', ', $this->formTargetPrograms);
+    }
+
     // Project Form (Create / Edit)
     public function openProjectForm(?string $id = null)
     {
@@ -649,9 +698,17 @@ class StudentPortal extends Component
                 $this->formMemberSlots = $proj->member_slots;
                 $this->formDeadline = $proj->deadline ?: date('Y-m-d', strtotime('+30 days'));
                 $this->formPosterUrl = $proj->poster_url ?: '';
+                $this->formPosterFile = null;
                 $this->formRequiredSkillsInput = implode(', ', $proj->required_skills ?: []);
                 $this->formProdi = $proj->jurusan ?: ($proj->prodi ?: 'TRPL');
-                $this->formTargetPrograms = [$this->formProdi];
+                $targetProgs = $proj->target_programs;
+                if (!empty($targetProgs)) {
+                    $this->formTargetPrograms = $targetProgs;
+                } elseif (!empty($this->formProdi)) {
+                    $this->formTargetPrograms = array_values(array_unique(array_filter(array_map('trim', explode(',', $this->formProdi)))));
+                } else {
+                    $this->formTargetPrograms = ['TRPL'];
+                }
                 $this->formTargetCohorts = $proj->target_cohorts ?: ($curr?->cohort ? [$curr->cohort] : [2022]);
                 $this->formPreset = SawCalculationService::normalizePresetName($proj->preset_rekomendasi ?? 'Standar Berimbang');
                 $this->formCriteriaWeights = SawCalculationService::getPresetWeights($this->formPreset);
@@ -664,7 +721,8 @@ class StudentPortal extends Component
             $this->formProdi = $curr?->jurusan ?: ($curr?->prodi ?: 'TRPL');
             $this->formMemberSlots = 4;
             $this->formDeadline = date('Y-m-d', strtotime('+30 days'));
-            $this->formPosterUrl = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800';
+            $this->formPosterUrl = '';
+            $this->formPosterFile = null;
             $this->formRequiredSkillsInput = 'Flutter, UI/UX, Backend API';
             $this->formTargetPrograms = [$this->formProdi];
             $this->formTargetCohorts = $curr?->cohort ? [$curr->cohort] : [2022];
@@ -682,6 +740,16 @@ class StudentPortal extends Component
             return;
         }
 
+        // Validasi Target Program Studi (1 - 4 prodi)
+        $validProdis = ['TRPL', 'TRI', 'TRE', 'MI'];
+        $cleanPrograms = array_values(array_intersect($validProdis, array_map('strtoupper', $this->formTargetPrograms)));
+        if (empty($cleanPrograms)) {
+            $this->showToast('Pilih minimal 1 Program Studi target proyek.', 'warning');
+            return;
+        }
+        $this->formTargetPrograms = $cleanPrograms;
+        $this->formProdi = implode(', ', $this->formTargetPrograms);
+
         $skills = array_filter(array_map('trim', explode(',', $this->formRequiredSkillsInput)));
         $trimmedCategory = trim($this->formCategory ?? '');
         $categoryId = null;
@@ -696,10 +764,43 @@ class StudentPortal extends Component
             $presetNorm = 'Standar Berimbang';
         }
 
+        // Upload berkas poster proyek jika pengguna mengunggah gambar baru
+        $savedPosterPath = $this->formPosterUrl ?: null;
+        if ($this->formPosterFile) {
+            $this->validate([
+                'formPosterFile' => 'image|mimes:jpeg,png,jpg,webp|max:5120',
+            ], [
+                'formPosterFile.image' => 'File harus berupa gambar.',
+                'formPosterFile.mimes' => 'Format gambar yang diperbolehkan: JPG, JPEG, PNG, WEBP.',
+                'formPosterFile.max' => 'Ukuran gambar maksimal 5 MB.',
+            ]);
+
+            $destDir = public_path('uploads/project-posters');
+            File::ensureDirectoryExists($destDir, 0755, true);
+            $ext = strtolower($this->formPosterFile->getClientOriginalExtension() ?: 'jpg');
+            $filename = 'poster_' . time() . '_' . Str::random(8) . '.' . $ext;
+            $targetFullPath = $destDir . DIRECTORY_SEPARATOR . $filename;
+            $sourcePath = $this->formPosterFile->getRealPath();
+
+            if ($sourcePath && file_exists($sourcePath)) {
+                if (!@copy($sourcePath, $targetFullPath)) {
+                    $streamIn = fopen($sourcePath, 'rb');
+                    $streamOut = fopen($targetFullPath, 'wb');
+                    if ($streamIn && $streamOut) {
+                        stream_copy_to_stream($streamIn, $streamOut);
+                        fclose($streamIn);
+                        fclose($streamOut);
+                    }
+                }
+            }
+            @chmod($targetFullPath, 0644);
+            $savedPosterPath = 'uploads/project-posters/' . $filename;
+        }
+
         if ($this->editingProjectId) {
             $proj = Project::find($this->editingProjectId);
             if ($proj) {
-                DB::transaction(function () use ($proj, $categoryId, $skills, $targetSlots, $presetNorm) {
+                DB::transaction(function () use ($proj, $categoryId, $skills, $targetSlots, $presetNorm, $savedPosterPath) {
                     $updateData = [
                         'nama_proyek' => $this->formTitle,
                         'deskripsi' => $this->formDescription,
@@ -714,6 +815,16 @@ class StudentPortal extends Component
                     if (Schema::hasColumn('proyek', 'preset_rekomendasi')) {
                         $updateData['preset_rekomendasi'] = $presetNorm;
                     }
+                    if (Schema::hasColumn('proyek', 'poster_url')) {
+                        $oldPoster = $proj->poster_url;
+                        $updateData['poster_url'] = $savedPosterPath;
+                        if (!empty($oldPoster) && $savedPosterPath !== $oldPoster && !str_starts_with($oldPoster, 'http') && str_contains($oldPoster, 'uploads/project-posters/')) {
+                            $oldFile = public_path($oldPoster);
+                            if (file_exists($oldFile)) {
+                                @unlink($oldFile);
+                            }
+                        }
+                    }
                     $proj->update($updateData);
 
                     MemberCriteria::where('proyek_id', $proj->id)->delete();
@@ -722,7 +833,7 @@ class StudentPortal extends Component
                 $this->showToast("Proyek '{$this->formTitle}' berhasil diperbarui!");
             }
         } else {
-            DB::transaction(function () use ($curr, $categoryId, $skills, $targetSlots, $presetNorm) {
+            DB::transaction(function () use ($curr, $categoryId, $skills, $targetSlots, $presetNorm, $savedPosterPath) {
                 $createData = [
                     'pembuat_id' => $curr->id,
                     'kategori_id' => $categoryId,
@@ -738,6 +849,9 @@ class StudentPortal extends Component
                 }
                 if (Schema::hasColumn('proyek', 'preset_rekomendasi')) {
                     $createData['preset_rekomendasi'] = $presetNorm;
+                }
+                if (Schema::hasColumn('proyek', 'poster_url')) {
+                    $createData['poster_url'] = $savedPosterPath;
                 }
                 $project = Project::create($createData);
 
@@ -1249,13 +1363,62 @@ class StudentPortal extends Component
             : collect();
         $myJoinedIds = $studentId
             ? JoinRequest::where('user_id', $studentId)
-                ->where('status', 'diterima')
+                ->whereIn('status', ['diterima', 'accepted'])
                 ->pluck('proyek_id')
-            : collect();
+                ->map(fn($id) => (int) $id)
+                ->toArray()
+            : [];
         $myJoined = $projects
             ->whereIn('id', $myJoinedIds)
             ->where('pembuat_id', '!=', (int) $studentId)
             ->values();
+
+        $myPendingInvitationProjectIds = $studentId
+            ? JoinRequest::where('user_id', $studentId)
+                ->where('jenis_pengajuan', 'undangan')
+                ->whereIn('status', ['menunggu', 'pending'])
+                ->pluck('proyek_id')
+                ->map(fn($id) => (int) $id)
+                ->toArray()
+            : [];
+
+        // Filter kelayakan awal rekomendasi proyek untuk Beranda mahasiswa
+        $recommendationCandidates = $projects->filter(function (Project $project) use ($studentId, $myJoinedIds, $myPendingInvitationProjectIds) {
+            // 1. Proyek masih aktif atau masih menerima anggota
+            $isActive = in_array($project->status, ['open', 'aktif'], true)
+                || in_array($project->getRawOriginal('status'), ['open', 'aktif'], true);
+            if (!$isActive) {
+                return false;
+            }
+
+            // 2 & 3. Slot anggota masih tersedia dan belum mencapai jumlah anggota maksimal
+            if ($project->member_slots <= 0 || $project->filled_slots >= $project->member_slots || $project->remaining_slots <= 0) {
+                return false;
+            }
+
+            // 4. Mahasiswa yang sedang login bukan pemilik proyek
+            if ($studentId && (int) $project->pembuat_id === (int) $studentId) {
+                return false;
+            }
+
+            // 5. Mahasiswa belum menjadi anggota proyek tersebut
+            if ($studentId && in_array((int) $project->id, $myJoinedIds, true)) {
+                return false;
+            }
+
+            // 6. Mahasiswa tidak sedang memiliki undangan aktif untuk proyek tersebut
+            if ($studentId && in_array((int) $project->id, $myPendingInvitationProjectIds, true)) {
+                return false;
+            }
+
+            return true;
+        })->values();
+
+        // Hitung nilai SAW personal untuk proyek-proyek yang lolos filter
+        $recommendedRankings = ($currentStudent && $recommendationCandidates->isNotEmpty())
+            ? SawCalculationService::rankProjectsForStudent($currentStudent, $recommendationCandidates)
+            : [];
+        $recommendedProjects = collect($recommendedRankings)->pluck('project');
 
         // Tentukan sawProject hanya dari proyek inisiasi pengguna
         $sawProject = null;
@@ -1335,9 +1498,11 @@ class StudentPortal extends Component
             }
         }
 
-        $rankedProjects = ($currentStudent && in_array($this->activeTab, ['home', 'discovery'], true))
-            ? collect(SawCalculationService::rankProjectsForStudent($currentStudent, $discoveryProjects))->pluck('project')
-            : $discoveryProjects;
+        $rankedProjects = ($this->activeTab === 'home')
+            ? $recommendedProjects
+            : (($currentStudent && $this->activeTab === 'discovery')
+                ? collect(SawCalculationService::rankProjectsForStudent($currentStudent, $discoveryProjects))->pluck('project')
+                : $discoveryProjects);
 
         $needsRequestLists = in_array($this->activeTab, ['home', 'join-requests', 'invitations'], true);
         if ($needsRequestLists && $studentId) {
@@ -1486,6 +1651,8 @@ class StudentPortal extends Component
             'currentStudent' => $currentStudent,
             'allStudents' => $allStudents,
             'projects' => $rankedProjects,
+            'recommendedProjects' => $recommendedProjects,
+            'recommendedRankings' => $recommendedRankings,
             'discoveryProjects' => $discoveryProjects,
             'competitions' => $competitions,
             'urgentCompetitions' => $urgentCompetitions,

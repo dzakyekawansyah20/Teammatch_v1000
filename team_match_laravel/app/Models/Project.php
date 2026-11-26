@@ -23,10 +23,16 @@ class Project extends Model
         'member_slots',
         'jurusan',
         'preset_rekomendasi',
+        'poster_url',
     ];
 
     protected $casts = [
         'tanggal_buat' => 'datetime',
+    ];
+
+    protected $appends = [
+        'target_programs',
+        'poster_url',
     ];
 
     public function owner(): BelongsTo
@@ -91,12 +97,22 @@ class Project extends Model
 
     public function getProdiAttribute(): ?string
     {
+        $programs = $this->target_programs;
+        if (!empty($programs)) {
+            return implode(', ', $programs);
+        }
+
         return $this->attributes['jurusan'] ?? $this->owner?->student?->jurusan;
     }
 
-    public function setProdiAttribute(?string $value): void
+    public function setProdiAttribute($value): void
     {
-        $this->attributes['jurusan'] = $value;
+        if (is_array($value)) {
+            $cleaned = array_values(array_unique(array_filter(array_map(fn($v) => strtoupper(trim((string) $v)), $value))));
+            $this->attributes['jurusan'] = !empty($cleaned) ? implode(', ', $cleaned) : null;
+        } else {
+            $this->attributes['jurusan'] = $value;
+        }
     }
 
     public function getCategoryNameAttribute(): ?string
@@ -129,9 +145,9 @@ class Project extends Model
     public function getSkillSlotsAttribute(): array
     {
         return $this->memberCriteria
-            ->filter(fn (MemberCriteria $criteria) => $criteria->keahlian !== null)
-            ->mapWithKeys(fn (MemberCriteria $criteria) => [
-                $criteria->keahlian => (int) ($criteria->jumlah_anggota ?? 1),
+            ->filter(fn ($criteria) => (is_object($criteria) ? ($criteria->keahlian ?? null) : ($criteria['keahlian'] ?? null)) !== null)
+            ->mapWithKeys(fn ($criteria) => [
+                (is_object($criteria) ? $criteria->keahlian : $criteria['keahlian']) => (int) (is_object($criteria) ? ($criteria->jumlah_anggota ?? 1) : ($criteria['jumlah_anggota'] ?? 1)),
             ])
             ->all();
     }
@@ -142,7 +158,7 @@ class Project extends Model
             return (int) $this->attributes['member_slots'];
         }
 
-        $slots = (int) $this->memberCriteria->sum(fn (MemberCriteria $criteria) => $criteria->jumlah_anggota ?? 0);
+        $slots = (int) $this->memberCriteria->sum(fn ($criteria) => is_object($criteria) ? ($criteria->jumlah_anggota ?? 0) : ($criteria['jumlah_anggota'] ?? 0));
         return $slots > 0 ? $slots : 0;
     }
 
@@ -176,12 +192,43 @@ class Project extends Model
 
     public function getPosterUrlAttribute(): ?string
     {
-        return null;
+        $val = $this->attributes['poster_url'] ?? null;
+        if (empty($val)) {
+            return null;
+        }
+
+        if (str_starts_with($val, 'http://') || str_starts_with($val, 'https://')) {
+            return $val;
+        }
+
+        $host = request()?->getSchemeAndHttpHost() ?: url('/');
+        if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+            $host = 'http://127.0.0.1:8000';
+        }
+
+        return rtrim($host, '/') . '/' . ltrim($val, '/');
     }
 
     public function getTargetProgramsAttribute(): array
     {
-        return [];
+        $raw = $this->attributes['jurusan'] ?? null;
+        if (empty($raw)) {
+            return [];
+        }
+
+        if (is_array($raw)) {
+            $items = $raw;
+        } else {
+            $trimmed = trim((string) $raw);
+            if (str_starts_with($trimmed, '[') && str_ends_with($trimmed, ']')) {
+                $decoded = json_decode($trimmed, true);
+                $items = is_array($decoded) ? $decoded : explode(',', $trimmed);
+            } else {
+                $items = explode(',', $trimmed);
+            }
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn($item) => strtoupper(trim((string) $item)), $items))));
     }
 
     public function getTargetCohortsAttribute(): array

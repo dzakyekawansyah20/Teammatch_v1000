@@ -211,7 +211,88 @@ void main() {
       expect(find.text('Deskripsi Rencana Proyek'), findsOneWidget);
       expect(find.text('Kategori Proyek'), findsOneWidget);
       expect(find.text('Target Program Studi'), findsOneWidget);
-      expect(find.text('Prioritas Rekomendasi (SPK SAW)'), findsOneWidget);
+      expect(find.text('Prioritas Rekomendasi'), findsOneWidget);
+    });
+
+    testWidgets('6. Poster upload area opens bottom sheet and displays gallery button', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final uploadArea = find.text('Upload Poster / Pamflet Lowongan (Opsional)');
+      expect(uploadArea, findsOneWidget);
+
+      await tester.ensureVisible(uploadArea);
+      await tester.tap(uploadArea);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Poster / Pamflet Lowongan'), findsOneWidget);
+      expect(find.text('Pilih dari Galeri Foto HP'), findsOneWidget);
+      expect(find.text('Atau masukkan URL gambar / pamflet online:'), findsOneWidget);
+
+      // Close modal
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.text('Poster / Pamflet Lowongan'), findsNothing);
+    });
+
+    testWidgets('7. Project with existing poster renders preview with edit/delete buttons', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final authRepo = MockAuthRepository();
+      final profileRepo = MockProfileRepository();
+      final projectRepo = MockProjectRepository();
+      final joinReqRepo = MockJoinRequestRepository();
+
+      final projects = await projectRepo.getProjects();
+      final projectWithPoster = projects.first.copyWith(
+        posterUrl: 'uploads/project-posters/poster_1795674497_UUAkWAs1.png',
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>(
+              create: (_) => AuthProvider(
+                authRepository: authRepo,
+                profileRepository: profileRepo,
+              ),
+            ),
+            ChangeNotifierProvider<ProjectProvider>(
+              create: (_) => ProjectProvider(
+                projectRepository: projectRepo,
+                joinRequestRepository: joinReqRepo,
+              ),
+            ),
+          ],
+          child: MaterialApp(home: ProjectFormScreen(project: projectWithPoster)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ganti Poster'), findsOneWidget);
+      expect(find.byTooltip('Hapus Poster'), findsOneWidget);
+
+      // Tap Hapus Poster
+      await tester.tap(find.byTooltip('Hapus Poster'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Upload Poster / Pamflet Lowongan (Opsional)'), findsOneWidget);
     });
   });
 }

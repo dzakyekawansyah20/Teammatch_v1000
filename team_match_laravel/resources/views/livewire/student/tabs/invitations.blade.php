@@ -167,11 +167,11 @@
                         Belum Ada Undangan Terkirim
                     </h3>
                     <p style="font-size: 13px; color: var(--color-text-secondary); max-width: 400px; margin: 0 auto 16px;">
-                        Gunakan fitur Rekomendasi SPK SAW untuk menemukan kandidat terbaik dan kirimkan undangan kolaborasi langsung.
+                        Gunakan fitur Rekomendasi untuk menemukan kandidat terbaik dan kirimkan undangan kolaborasi langsung.
                     </p>
                     <button wire:click="setTab('recommendations')" class="btn btn-primary btn-sm">
                         <i data-lucide="sparkles" style="width: 15px; height: 15px;"></i>
-                        <span>Cari Rekan via SPK SAW</span>
+                        <span>Cari Rekan Tim</span>
                     </button>
                 </div>
             @else

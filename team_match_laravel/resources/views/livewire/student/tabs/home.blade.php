@@ -137,7 +137,7 @@
             <div>
                 <h2 style="font-size: 20px; font-weight: 800; color: var(--color-text-primary);">Rekomendasi Proyek</h2>
                 <p style="font-size: 13px; color: var(--color-text-secondary); margin-top: 2px;">
-                    Disesuaikan dengan keahlian & profilmu (SPK SAW)
+                    Disesuaikan dengan keahlian & profilmu
                 </p>
             </div>
 
@@ -146,10 +146,35 @@
             </span>
         </div>
 
-        <div class="projects-grid">
-            @foreach($projects->take(4) as $project)
-                @include('livewire.student.partials.project-card', ['project' => $project])
-            @endforeach
-        </div>
+        @if($projects->isNotEmpty())
+            <div class="projects-grid">
+                @foreach($projects->take(4) as $project)
+                    @include('livewire.student.partials.project-card', ['project' => $project])
+                @endforeach
+            </div>
+        @else
+            <div
+                class="tm-card"
+                style="padding: 36px 20px; text-align: center; background-color: #FFFFFF; border-radius: 20px; border: 1.5px dashed #BFDBFE;"
+            >
+                <div style="width: 48px; height: 48px; border-radius: 50%; background-color: #EFF6FF; color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+                    <i data-lucide="inbox" style="width: 24px; height: 24px;"></i>
+                </div>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--color-text-primary); margin-bottom: 4px;">
+                    Belum Ada Rekomendasi Proyek yang Tersedia
+                </h3>
+                <p style="font-size: 13px; color: var(--color-text-secondary); max-width: 480px; margin: 0 auto 16px auto; line-height: 1.45;">
+                    Saat ini seluruh lowongan proyek mungkin sedang penuh, sudah Anda ikuti, memiliki undangan aktif, atau belum ada lowongan proyek yang aktif.
+                </p>
+                <button
+                    type="button"
+                    wire:click="setTab('discovery')"
+                    class="btn btn-primary btn-sm"
+                    style="border-radius: 9999px; padding: 6px 18px;"
+                >
+                    Jelajah Seluruh Proyek
+                </button>
+            </div>
+        @endif
     </div>
 </div>

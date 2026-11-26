@@ -217,7 +217,7 @@
                         Belum Ada Portofolio Tersimpan
                     </h3>
                     <p style="font-size: 13px; color: var(--color-text-secondary); margin-bottom: 14px;">
-                        Unggah bukti sertifikat atau tautan repositori proyek melalui menu Edit Profil untuk memperkuat profil dan rekomendasi SPK SAW.
+                        Unggah bukti sertifikat atau tautan repositori proyek melalui menu Edit Profil untuk memperkuat profil dan rekomendasi.
                     </p>
                     <button type="button" wire:click="openEditProfileModal" class="btn btn-sm btn-primary">
                         + Unggah Portofolio Sekarang

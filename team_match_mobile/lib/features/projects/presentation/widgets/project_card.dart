@@ -340,7 +340,104 @@ class ProjectCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 10),
+                      if (project.description.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          project.description.trim(),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                            height: 1.3,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+
+                      // Target Program Studi & Kriteria IPK
+                      if ((project.targetPrograms.isNotEmpty ||
+                              (project.prodi != null &&
+                                  project.prodi!.isNotEmpty)) ||
+                          project.minGpa != null) ...[
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            if (project.targetPrograms.isNotEmpty ||
+                                (project.prodi != null &&
+                                    project.prodi!.isNotEmpty))
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.school_outlined,
+                                      size: 12,
+                                      color: Color(0xFF475569),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Prodi: ${project.targetPrograms.isNotEmpty ? project.targetPrograms.join(", ") : project.prodi}',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF334155),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (project.minGpa != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.grade_outlined,
+                                      size: 12,
+                                      color: Color(0xFF475569),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Min. IPK ${project.minGpa!.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF334155),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
 
                       // Skill Badges (Highlight keahlian yang cocok untuk mahasiswa)
                       if (project.requiredSkills.isNotEmpty) ...[
@@ -412,7 +509,7 @@ class ProjectCard extends StatelessWidget {
                                         ),
                                         Text(
                                           project.remainingSlots > 0
-                                              ? '${project.remainingSlots} dari ${project.memberSlots} tersisa'
+                                              ? '${project.filledSlots}/${project.memberSlots} (Sisa ${project.remainingSlots} Slot)'
                                               : 'Kuota Penuh',
                                           style: TextStyle(
                                             fontSize: 11.5,
@@ -488,6 +585,45 @@ class ProjectCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (matchReason != null &&
+                          matchReason!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFBBF7D0),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.auto_awesome,
+                                size: 13,
+                                color: Color(0xFF16A34A),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  matchReason!.trim(),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: Color(0xFF15803D),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
 
                       // Action Bar: Share, Bookmark, dan Tombol Pill Detail Proyek

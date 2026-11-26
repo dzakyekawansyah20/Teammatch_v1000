@@ -341,6 +341,8 @@ class SawEngine {
           totalScore: double.parse(totalScore.toStringAsFixed(4)),
           explanation: explanation,
           generatedAt: now,
+          candidateProfile: c,
+          candidateAvailability: c.availability,
         ),
       );
     }

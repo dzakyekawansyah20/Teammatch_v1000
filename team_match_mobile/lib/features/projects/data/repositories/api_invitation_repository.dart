@@ -153,6 +153,11 @@ class ApiInvitationRepository implements InvitationRepository {
     } catch (e) {
       if (e is ValidationException) rethrow;
       final msg = e.toString();
+      if (msg.contains('Sibuk') || msg.contains('tidak menerima ajakan')) {
+        throw const ValidationException(
+          'Mahasiswa ini sedang berstatus Sibuk dan tidak menerima ajakan bergabung ke tim saat ini.',
+        );
+      }
       if (msg.contains('penuh') || msg.contains('Kuota')) {
         throw ValidationException(msg.replaceFirst('Exception: ', '').trim());
       }
@@ -196,6 +201,11 @@ class ApiInvitationRepository implements InvitationRepository {
     } catch (e) {
       if (e is ValidationException) rethrow;
       final msg = e.toString();
+      if (msg.contains('Sibuk') || msg.contains('tidak menerima ajakan')) {
+        throw const ValidationException(
+          'Mahasiswa ini sedang berstatus Sibuk dan tidak menerima ajakan bergabung ke tim saat ini.',
+        );
+      }
       if (msg.contains('penuh') || msg.contains('Kuota')) {
         throw ValidationException(msg.replaceFirst('Exception: ', '').trim());
       }

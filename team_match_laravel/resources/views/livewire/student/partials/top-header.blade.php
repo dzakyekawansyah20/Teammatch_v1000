@@ -2,14 +2,14 @@
     $pageTitles = [
         'home' => ['title' => 'Beranda Mahasiswa', 'breadcrumb' => 'TeamMatch / Beranda'],
         'discovery' => ['title' => 'Jelajah Proyek Kolaborasi', 'breadcrumb' => 'Proyek / Eksplorasi'],
-        'recommendations' => ['title' => 'SPK Rekomendasi Rekan Tim (SAW)', 'breadcrumb' => 'Kecerdasan Tim / Rekomendasi SAW'],
+        'recommendations' => ['title' => 'Rekomendasi Rekan Tim', 'breadcrumb' => 'Kecerdasan Tim / Rekomendasi'],
         'competitions' => ['title' => 'Pusat Informasi Kompetisi & Lomba', 'breadcrumb' => 'Prestasi / Katalog Lomba'],
         'my-projects' => ['title' => 'Proyek Saya & Kelola Pelamar', 'breadcrumb' => 'Aktivitas / Proyek Tim'],
         'join-requests' => ['title' => 'Permintaan Bergabung', 'breadcrumb' => 'Aktivitas / Permintaan Bergabung'],
         'invitations' => ['title' => 'Undangan Bergabung', 'breadcrumb' => 'Aktivitas / Undangan Bergabung'],
         'chat' => ['title' => 'Pesan & Diskusi Privat', 'breadcrumb' => 'Komunikasi / Chat'],
         'profile' => ['title' => 'Profil Mahasiswa', 'breadcrumb' => 'Akun / Profil Saya'],
-        'settings' => ['title' => 'Pengaturan & Demo Switcher', 'breadcrumb' => 'Sistem / Pengaturan'],
+        'settings' => ['title' => 'Pengaturan Akun', 'breadcrumb' => 'Sistem / Pengaturan'],
         'notifications' => ['title' => 'Pusat Notifikasi', 'breadcrumb' => 'Akun / Notifikasi'],
     ];
     $currentInfo = $pageTitles[$activeTab] ?? ['title' => 'Portal Mahasiswa', 'breadcrumb' => 'TeamMatch'];
@@ -40,7 +40,7 @@
             style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 6px 14px; background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%); color: var(--color-primary-dark); border: 1.5px solid #BFDBFE;"
         >
             <i data-lucide="sparkles" style="width: 14px; height: 14px; color: var(--color-primary);"></i>
-            <span>Rekomendasi SAW</span>
+            <span>Rekomendasi</span>
         </button>
 
         <!-- Chat Icon Button -->

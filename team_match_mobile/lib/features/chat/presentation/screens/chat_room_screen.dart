@@ -306,8 +306,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       isGroup
                           ? '${activeConv?.participantIds.length ?? 0} Anggota Tim Proyek'
                           : (partner != null
-                                ? '${partner.studyProgram} (Demo)'
-                                : 'Mahasiswa PJBL (Demo)'),
+                                ? partner.studyProgram
+                                : 'Mahasiswa PJBL'),
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textMuted,

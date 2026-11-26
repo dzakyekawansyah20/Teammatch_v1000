@@ -178,7 +178,7 @@
                     >
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <i data-lucide="settings" style="width: 17px; height: 17px; color: {{ $activeTab === 'settings' ? 'var(--color-primary)' : 'inherit' }};"></i>
-                            <span>Pengaturan & Demo</span>
+                            <span>Pengaturan</span>
                         </div>
                     </button>
                 </div>

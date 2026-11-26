@@ -387,7 +387,7 @@ class _InboxScreenState extends State<InboxScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Percakapan Privat (Demo)'),
+        title: const Text('Percakapan Privat'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -422,7 +422,7 @@ class _InboxScreenState extends State<InboxScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Demo Chat 1-on-1: Diskusi langsung antar mahasiswa untuk kolaborasi tim proyek PJBL.',
+                    'Diskusi langsung antar mahasiswa untuk kolaborasi tim proyek PJBL.',
                     style: TextStyle(
                       fontSize: 11,
                       color: AppColors.textPrimary,

@@ -164,7 +164,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.textContaining('Perankingan dihitung dengan SPK SAW'),
+          find.textContaining('Perankingan dihitung berdasarkan bobot preset'),
           findsOneWidget,
         );
 

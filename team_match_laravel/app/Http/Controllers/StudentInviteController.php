@@ -46,6 +46,18 @@ class StudentInviteController extends Controller
             return response()->json(['message' => 'Anda tidak dapat mengundang diri Anda sendiri.'], 422);
         }
 
+        $targetStudent = Student::with('profile')->find($targetId);
+        if (!$targetStudent) {
+            return response()->json(['message' => 'Mahasiswa target tidak ditemukan.'], 404);
+        }
+
+        if (strtolower($targetStudent->availability) === 'sibuk') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim undangan. Mahasiswa sedang berstatus sibuk dan tidak menerima ajakan bergabung saat ini.',
+            ], 422);
+        }
+
         $alreadyMember = JoinRequest::where('proyek_id', $project->id)
             ->where('user_id', $targetId)
             ->whereIn('status', ['diterima', 'accepted'])

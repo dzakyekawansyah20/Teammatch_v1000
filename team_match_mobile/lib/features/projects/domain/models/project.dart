@@ -95,6 +95,8 @@ class Project {
   final int? ownerCohortYear;
   final String? ownerAvatarUrl;
   final String? ownerBio;
+  final double? minGpa;
+  final String? prodi;
 
   const Project({
     required this.id,
@@ -124,6 +126,8 @@ class Project {
     this.ownerCohortYear,
     this.ownerAvatarUrl,
     this.ownerBio,
+    this.minGpa,
+    this.prodi,
   });
 
   bool get isOpen => status == ProjectStatus.open;
@@ -270,31 +274,52 @@ class Project {
     final presetName = json['preset_rekomendasi']?.toString() ??
         json['preset']?.toString();
 
+    final prodiStr = json['prodi']?.toString() ??
+        json['jurusan']?.toString() ??
+        json['target_program']?.toString();
+    final minGpaVal = double.tryParse(
+      json['min_gpa']?.toString() ?? json['minGpa']?.toString() ?? '',
+    );
+    List<String> targetPrograms = [];
+    if (json['target_programs'] is List) {
+      targetPrograms = (json['target_programs'] as List)
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    } else if (prodiStr != null && prodiStr.isNotEmpty) {
+      targetPrograms = [prodiStr];
+    }
+
     return Project(
-      id: json['id'].toString(),
-      ownerId: json['pembuat_id'].toString(),
-      title: json['nama_proyek']?.toString() ?? '',
-      description: json['deskripsi']?.toString() ?? '',
-      category: categoryName,
+      id: (json['id'] ?? json['project_id']).toString(),
+      ownerId: (json['pembuat_id'] ?? json['owner_id'] ?? '').toString(),
+      title: json['nama_proyek']?.toString() ?? json['title']?.toString() ?? '',
+      description: json['deskripsi']?.toString() ?? json['description']?.toString() ?? '',
+      category: categoryName.isNotEmpty
+          ? categoryName
+          : (json['category']?.toString() ?? ''),
       requiredSkills: skills,
-      targetPrograms: const [],
+      targetPrograms: targetPrograms,
       targetCohorts: const [],
       memberSlots: memberSlots,
       filledSlots: filledSlots,
       status: projectStatus,
       criteriaWeights: criteriaWeights,
       preset: presetName,
+      posterUrl: json['poster_url']?.toString() ?? json['posterUrl']?.toString(),
       skillSlots: skillSlots,
       members: members,
       createdAt: createdAt,
       updatedAt: createdAt,
-      ownerName: json['nama_pembuat']?.toString(),
-      ownerEmail: json['email_pembuat']?.toString(),
-      ownerNim: json['nim_pembuat']?.toString(),
-      ownerStudyProgram: json['jurusan_pembuat']?.toString(),
-      ownerCohortYear: int.tryParse(json['angkatan_pembuat']?.toString() ?? ''),
-      ownerAvatarUrl: json['foto_pembuat']?.toString(),
-      ownerBio: json['bio_pembuat']?.toString(),
+      ownerName: json['nama_pembuat']?.toString() ?? json['owner_name']?.toString(),
+      ownerEmail: json['email_pembuat']?.toString() ?? json['owner_email']?.toString(),
+      ownerNim: json['nim_pembuat']?.toString() ?? json['owner_nim']?.toString(),
+      ownerStudyProgram: json['jurusan_pembuat']?.toString() ?? json['owner_study_program']?.toString(),
+      ownerCohortYear: int.tryParse(json['angkatan_pembuat']?.toString() ?? json['owner_cohort_year']?.toString() ?? ''),
+      ownerAvatarUrl: json['foto_pembuat']?.toString() ?? json['owner_avatar_url']?.toString(),
+      ownerBio: json['bio_pembuat']?.toString() ?? json['owner_bio']?.toString(),
+      minGpa: minGpaVal,
+      prodi: prodiStr,
     );
   }
 
@@ -328,6 +353,8 @@ class Project {
       if (ownerCohortYear != null) 'owner_cohort_year': ownerCohortYear,
       if (ownerAvatarUrl != null) 'owner_avatar_url': ownerAvatarUrl,
       if (ownerBio != null) 'owner_bio': ownerBio,
+      if (minGpa != null) 'min_gpa': minGpa,
+      if (prodi != null) 'prodi': prodi,
     };
   }
 
@@ -378,6 +405,12 @@ class Project {
       ownerCohortYear: json['owner_cohort_year'] as int?,
       ownerAvatarUrl: json['owner_avatar_url'] as String?,
       ownerBio: json['owner_bio'] as String?,
+      minGpa: json['min_gpa'] != null
+          ? (json['min_gpa'] as num).toDouble()
+          : (json['minGpa'] != null
+              ? (json['minGpa'] as num).toDouble()
+              : null),
+      prodi: json['prodi'] as String?,
     );
   }
 
@@ -409,6 +442,8 @@ class Project {
     int? ownerCohortYear,
     String? ownerAvatarUrl,
     String? ownerBio,
+    double? minGpa,
+    String? prodi,
   }) {
     return Project(
       id: id ?? this.id,
@@ -438,6 +473,8 @@ class Project {
       ownerCohortYear: ownerCohortYear ?? this.ownerCohortYear,
       ownerAvatarUrl: ownerAvatarUrl ?? this.ownerAvatarUrl,
       ownerBio: ownerBio ?? this.ownerBio,
+      minGpa: minGpa ?? this.minGpa,
+      prodi: prodi ?? this.prodi,
     );
   }
 }

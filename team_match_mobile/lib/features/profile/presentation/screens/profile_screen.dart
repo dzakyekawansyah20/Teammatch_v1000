@@ -44,126 +44,11 @@ class _ProfileScreenState extends State<ProfileScreen>
     super.dispose();
   }
 
-  void _showSwitchAccountSheet(BuildContext context) {
-    final authProvider = context.read<AuthProvider>();
-    final allProfiles = MockSeedData.seedProfiles;
-    final currentStudentId = authProvider.currentProfile?.id;
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Text(
-                    'Pilih Akun Mahasiswa Demo',
-                    style: AppTypography.headingMedium,
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
-                  child: Text(
-                    'Beralih profil mahasiswa untuk menguji sudut pandang berbeda.',
-                    style: AppTypography.caption,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: allProfiles.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (_, index) {
-                      final p = allProfiles[index];
-                      final isCurrent = p.id == currentStudentId;
-                      final user = MockSeedData.seedUsers.firstWhere(
-                        (u) => u.studentProfileId == p.id,
-                        orElse: () => MockSeedData.seedUsers.first,
-                      );
-
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: isCurrent
-                              ? AppColors.primary
-                              : AppColors.primaryLight,
-                          child: Text(
-                            p.fullName[0],
-                            style: TextStyle(
-                              color: isCurrent
-                                  ? Colors.white
-                                  : AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          p.fullName,
-                          style: TextStyle(
-                            fontWeight: isCurrent
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            color: isCurrent
-                                ? AppColors.primary
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${p.studyProgram} • ${p.skills.take(2).join(', ')}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: isCurrent
-                            ? const Icon(
-                                Icons.check_circle_rounded,
-                                color: AppColors.primary,
-                              )
-                            : null,
-                        onTap: () async {
-                          Navigator.of(ctx).pop();
-                          await authProvider.switchDemoUser(user.id);
-                          if (context.mounted) {
-                            context
-                                .read<ProjectProvider>()
-                                .loadUserInteractions(p.id);
-                          }
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   void _handleLogout(BuildContext context) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: 'Konfirmasi Keluar',
-      message:
-          'Apakah Anda yakin ingin keluar dari akun demo ini? Sesi lokal akan direset.',
+      message: 'Apakah Anda yakin ingin keluar dari akun ini?',
       confirmLabel: 'Keluar',
       isDestructive: true,
     );
@@ -364,25 +249,6 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
         actions: [
           _buildTopBarButton(
-            icon: Icons.swap_horiz_rounded,
-            tooltip: 'Ganti Akun Demo',
-            iconColor: AppColors.primary,
-            bgColor: AppColors.primaryPale,
-            borderColor: AppColors.primaryLight,
-            onPressed: () => _showSwitchAccountSheet(context),
-          ),
-          const SizedBox(width: 8),
-          _buildTopBarButton(
-            icon: Icons.settings_outlined,
-            tooltip: 'Pengaturan & Demo Hub',
-            iconColor: AppColors.textPrimary,
-            bgColor: const Color(0xFFF1F5F9),
-            borderColor: const Color(0xFFBFDBFE),
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.settings),
-          ),
-          const SizedBox(width: 8),
-          _buildTopBarButton(
             icon: Icons.logout_rounded,
             tooltip: 'Keluar Akun',
             iconColor: AppColors.error,
@@ -417,17 +283,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 projectProv,
               ),
 
-            const SizedBox(height: 18),
-
-            // Quick App Settings & Demo Switcher
-            AppButton(
-              label: 'Buka Pengaturan & Demo Switcher',
-              icon: Icons.tune_rounded,
-              variant: AppButtonVariant.outline,
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.settings),
-            ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
           ],
         ),
       ),
@@ -1545,7 +1401,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         icon = Icons.verified_user_rounded;
         title = '✓ Portofolio Terverifikasi Dosen';
         subtitle =
-            'Sertifikat telah di-ACC. Skor rekomendasi tim SPK SAW C5 maksimal (1.00).';
+            'Sertifikat telah di-ACC. Skor rekomendasi tim C5 maksimal (1.00).';
         break;
       case 'pending':
         bg = const Color(0xFFFFFBEB);

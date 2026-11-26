@@ -1153,6 +1153,9 @@ Route::get('/proyek', function () {
     if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'preset_rekomendasi')) {
         $selectCols[] = 'p.preset_rekomendasi';
     }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'poster_url')) {
+        $selectCols[] = 'p.poster_url';
+    }
 
     $projects = $query->select($selectCols)
         ->orderByDesc('p.tanggal_buat')
@@ -1230,12 +1233,26 @@ Route::get('/proyek', function () {
             ];
         })->values()->all();
 
+        $host = request()?->getSchemeAndHttpHost() ?: url('/');
+        if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+            $host = 'http://127.0.0.1:8000';
+        }
+        $rawPoster = $p->poster_url ?? null;
+        $resolvedPoster = null;
+        if (!empty($rawPoster)) {
+            $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
+                ? $rawPoster
+                : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+        }
+
         $data = (array) $p;
         $prodiVal = $p->prodi_proyek ?? $p->jurusan_pembuat ?? 'TRPL';
+        $targetProgs = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $prodiVal)))));
         $data['jurusan'] = $prodiVal;
         $data['prodi'] = $prodiVal;
         $data['program_studi'] = $prodiVal;
-        $data['target_programs'] = [$prodiVal];
+        $data['target_programs'] = !empty($targetProgs) ? $targetProgs : [$prodiVal];
+        $data['poster_url'] = $resolvedPoster;
         $data['preset'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
         $data['preset_rekomendasi'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
         $data['member_slots'] = $memberSlots;
@@ -1283,6 +1300,9 @@ Route::get('/proyek/{id}', function ($id) {
     }
     if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'preset_rekomendasi')) {
         $selectCols[] = 'p.preset_rekomendasi';
+    }
+    if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'poster_url')) {
+        $selectCols[] = 'p.poster_url';
     }
 
     $p = DB::table('proyek as p')
@@ -1350,12 +1370,26 @@ Route::get('/proyek/{id}', function ($id) {
         ];
     })->values()->all();
 
+    $host = request()?->getSchemeAndHttpHost() ?: url('/');
+    if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+        $host = 'http://127.0.0.1:8000';
+    }
+    $rawPoster = $p->poster_url ?? null;
+    $resolvedPoster = null;
+    if (!empty($rawPoster)) {
+        $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
+            ? $rawPoster
+            : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+    }
+
     $data = (array) $p;
     $prodiVal = $p->prodi_proyek ?? $p->jurusan_pembuat ?? 'TRPL';
+    $targetProgs = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $prodiVal)))));
     $data['jurusan'] = $prodiVal;
     $data['prodi'] = $prodiVal;
     $data['program_studi'] = $prodiVal;
-    $data['target_programs'] = [$prodiVal];
+    $data['target_programs'] = !empty($targetProgs) ? $targetProgs : [$prodiVal];
+    $data['poster_url'] = $resolvedPoster;
     $data['preset'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
     $data['preset_rekomendasi'] = $p->preset_rekomendasi ?? 'Standar Berimbang';
     $data['member_slots'] = $memberSlots;
@@ -1373,6 +1407,196 @@ Route::get('/proyek/{id}', function ($id) {
 });
 
 Route::post('/proyek', [ProyekController::class, 'store']);
+
+// Endpoint upload poster proyek (Multipart terpusat)
+Route::post('/proyek/{id}/poster', function (Request $request, $id) {
+    $request->validate([
+        'poster' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'pamflet' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'file' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'gambar' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+    ]);
+
+    $file = $request->file('poster') ?? $request->file('pamflet') ?? $request->file('file') ?? $request->file('gambar');
+    if (!$file) {
+        return response()->json(['success' => false, 'message' => 'Berkas poster tidak ditemukan'], 400);
+    }
+
+    $project = DB::table('proyek')->where('id', $id)->first();
+    if (!$project) {
+        return response()->json(['success' => false, 'message' => 'Proyek tidak ditemukan'], 404);
+    }
+
+    $destination = public_path('uploads/project-posters');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($destination, 0755, true);
+
+    $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+    $filename = 'poster_' . $id . '_' . time() . '_' . \Illuminate\Support\Str::random(6) . '.' . $ext;
+    $targetFullPath = $destination . DIRECTORY_SEPARATOR . $filename;
+    $sourcePath = $file->getRealPath();
+
+    if ($sourcePath && file_exists($sourcePath)) {
+        if (!@copy($sourcePath, $targetFullPath)) {
+            $streamIn = fopen($sourcePath, 'rb');
+            $streamOut = fopen($targetFullPath, 'wb');
+            if ($streamIn && $streamOut) {
+                stream_copy_to_stream($streamIn, $streamOut);
+                fclose($streamIn);
+                fclose($streamOut);
+            } else {
+                $file->move($destination, $filename);
+            }
+        }
+    } else {
+        $file->move($destination, $filename);
+    }
+
+    @chmod($targetFullPath, 0644);
+
+    $relativePath = 'uploads/project-posters/' . $filename;
+    $oldPoster = $project->poster_url ?? null;
+
+    DB::table('proyek')->where('id', $id)->update(['poster_url' => $relativePath]);
+
+    // Hapus poster lama dari storage jika berupa file lokal project-posters
+    if (!empty($oldPoster) && !str_starts_with($oldPoster, 'http') && str_contains($oldPoster, 'uploads/project-posters/')) {
+        $oldFile = public_path($oldPoster);
+        if (file_exists($oldFile) && $oldFile !== $targetFullPath) {
+            @unlink($oldFile);
+        }
+    }
+
+    $host = request()?->getSchemeAndHttpHost() ?: url('/');
+    if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+        $host = 'http://127.0.0.1:8000';
+    }
+    $fullPosterUrl = rtrim($host, '/') . '/' . ltrim($relativePath, '/');
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Poster proyek berhasil diunggah',
+        'data' => [
+            'poster_url' => $fullPosterUrl,
+            'relative_path' => $relativePath,
+        ],
+        'poster_url' => $fullPosterUrl,
+    ]);
+});
+
+// Endpoint update proyek (termasuk ganti poster multipart)
+Route::post('/proyek/{id}', function (Request $request, $id) {
+    $project = DB::table('proyek')->where('id', $id)->first();
+    if (!$project) {
+        return response()->json(['success' => false, 'message' => 'Proyek tidak ditemukan'], 404);
+    }
+
+    $updateData = [];
+
+    if ($request->has('nama_proyek')) {
+        $updateData['nama_proyek'] = $request->input('nama_proyek');
+    }
+    if ($request->has('deskripsi')) {
+        $updateData['deskripsi'] = $request->input('deskripsi');
+    }
+    if ($request->has('kategori_id')) {
+        $updateData['kategori_id'] = $request->input('kategori_id');
+    }
+    if ($request->has('status')) {
+        $updateData['status'] = $request->input('status');
+    }
+
+    $rawProdi = $request->input('target_programs') ?? $request->input('jurusan') ?? $request->input('prodi') ?? $request->input('program_studi');
+    if ($rawProdi !== null) {
+        if (is_array($rawProdi)) {
+            $cleaned = array_values(array_unique(array_filter(array_map(fn($v) => strtoupper(trim((string) $v)), $rawProdi))));
+            $updateData['jurusan'] = !empty($cleaned) ? implode(', ', $cleaned) : null;
+        } elseif (is_string($rawProdi)) {
+            $updateData['jurusan'] = strtoupper(trim($rawProdi));
+        }
+    }
+
+    if ($request->has('preset_rekomendasi') || $request->has('preset')) {
+        $preset = $request->input('preset_rekomendasi') ?? $request->input('preset');
+        $updateData['preset_rekomendasi'] = match (strtolower(trim((string) $preset))) {
+            'akademik', 'fokus akademik' => 'Fokus Akademik',
+            'portofolio', 'fokus portofolio' => 'Fokus Portofolio',
+            'keahlian', 'fokus keahlian' => 'Fokus Keahlian',
+            default => 'Standar Berimbang',
+        };
+    }
+
+    $posterFile = $request->file('poster') ?? $request->file('pamflet') ?? $request->file('file') ?? $request->file('gambar');
+    if ($posterFile && $posterFile->isValid()) {
+        $destination = public_path('uploads/project-posters');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($destination, 0755, true);
+        $ext = strtolower($posterFile->getClientOriginalExtension() ?: 'jpg');
+        $filename = 'poster_' . $id . '_' . time() . '_' . \Illuminate\Support\Str::random(6) . '.' . $ext;
+        $targetFullPath = $destination . DIRECTORY_SEPARATOR . $filename;
+        $sourcePath = $posterFile->getRealPath();
+
+        if ($sourcePath && file_exists($sourcePath)) {
+            if (!@copy($sourcePath, $targetFullPath)) {
+                $streamIn = fopen($sourcePath, 'rb');
+                $streamOut = fopen($targetFullPath, 'wb');
+                if ($streamIn && $streamOut) {
+                    stream_copy_to_stream($streamIn, $streamOut);
+                    fclose($streamIn);
+                    fclose($streamOut);
+                } else {
+                    $posterFile->move($destination, $filename);
+                }
+            }
+        } else {
+            $posterFile->move($destination, $filename);
+        }
+
+        @chmod($targetFullPath, 0644);
+
+        $oldPoster = $project->poster_url ?? null;
+        $updateData['poster_url'] = 'uploads/project-posters/' . $filename;
+
+        // Hapus poster lama dari storage
+        if (!empty($oldPoster) && !str_starts_with($oldPoster, 'http') && str_contains($oldPoster, 'uploads/project-posters/')) {
+            $oldFile = public_path($oldPoster);
+            if (file_exists($oldFile) && $oldFile !== $targetFullPath) {
+                @unlink($oldFile);
+            }
+        }
+    } elseif ($request->filled('poster_url')) {
+        $updateData['poster_url'] = $request->input('poster_url');
+    }
+
+    if (!empty($updateData)) {
+        DB::table('proyek')->where('id', $id)->update($updateData);
+    }
+
+    // Refresh data
+    $updatedProject = DB::table('proyek')->where('id', $id)->first();
+    $host = request()?->getSchemeAndHttpHost() ?: url('/');
+    if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+        $host = 'http://127.0.0.1:8000';
+    }
+    $rawPoster = $updatedProject->poster_url ?? null;
+    $resolvedPoster = null;
+    if (!empty($rawPoster)) {
+        $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
+            ? $rawPoster
+            : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Proyek berhasil diperbarui',
+        'data' => [
+            'id' => (string) $updatedProject->id,
+            'nama_proyek' => $updatedProject->nama_proyek,
+            'deskripsi' => $updatedProject->deskripsi,
+            'status' => $updatedProject->status,
+            'poster_url' => $resolvedPoster,
+            'jurusan' => $updatedProject->jurusan,
+        ],
+    ]);
+});
 
 // =========================================================================
 // PERMINTAAN BERGABUNG (JOIN REQUESTS)

@@ -79,7 +79,13 @@ class ApiProjectRepository implements ProjectRepository {
       );
     }
 
-    final response = await ApiService.post('/proyek', {
+    String? posterUrl = project.posterUrl;
+    final isLocalFile = posterUrl != null &&
+        !posterUrl.startsWith('http://') &&
+        !posterUrl.startsWith('https://') &&
+        !posterUrl.startsWith('uploads/');
+
+    final payload = <String, dynamic>{
       'pembuat_id': ownerId,
       'kategori_id': int.tryParse(project.category),
       'nama_proyek': project.title,
@@ -91,19 +97,92 @@ class ApiProjectRepository implements ProjectRepository {
       if (project.preset != null)
         'preset_rekomendasi': project.preset,
       if (project.targetPrograms.isNotEmpty)
-        'jurusan': project.targetPrograms.first,
-    });
+        'target_programs': project.targetPrograms,
+      if (project.targetPrograms.isNotEmpty)
+        'jurusan': project.targetPrograms.join(', '),
+      if (posterUrl != null && !isLocalFile)
+        'poster_url': posterUrl,
+    };
+
+    Map<String, dynamic> response;
+    if (isLocalFile) {
+      response = await ApiService.uploadFile(
+        '/proyek',
+        filePath: posterUrl,
+        fieldName: 'poster',
+        fields: payload.map((k, v) => MapEntry(k, v is List ? v.join(',') : v.toString())),
+      );
+    } else {
+      response = await ApiService.post('/proyek', payload);
+    }
 
     if (response['success'] != true) {
       throw Exception(response['message'] ?? 'Gagal membuat proyek');
     }
 
-    return Project.fromApiJson(Map<String, dynamic>.from(response['data']));
+    final createdProject = Project.fromApiJson(Map<String, dynamic>.from(response['data']));
+
+    // Jika upload via endpoint terpisah jika diperlukan
+    if (isLocalFile && (createdProject.posterUrl == null || createdProject.posterUrl!.isEmpty)) {
+      try {
+        final posterRes = await ApiService.uploadFile(
+          '/proyek/${createdProject.id}/poster',
+          filePath: posterUrl,
+          fieldName: 'poster',
+        );
+        if (posterRes['success'] == true && posterRes['poster_url'] != null) {
+          return createdProject.copyWith(posterUrl: posterRes['poster_url'].toString());
+        }
+      } catch (_) {}
+    }
+
+    return createdProject;
   }
 
   @override
   Future<Project> updateProject(Project project) async {
-    throw UnsupportedError('Endpoint mengubah proyek belum tersedia');
+    String? posterUrl = project.posterUrl;
+    final isLocalFile = posterUrl != null &&
+        !posterUrl.startsWith('http://') &&
+        !posterUrl.startsWith('https://') &&
+        !posterUrl.startsWith('uploads/');
+
+    final payload = <String, dynamic>{
+      'nama_proyek': project.title,
+      'deskripsi': project.description,
+      'kategori_id': int.tryParse(project.category),
+      if (project.preset != null)
+        'preset_rekomendasi': project.preset,
+      if (project.targetPrograms.isNotEmpty)
+        'target_programs': project.targetPrograms,
+      if (project.targetPrograms.isNotEmpty)
+        'jurusan': project.targetPrograms.join(', '),
+      if (posterUrl != null && !isLocalFile)
+        'poster_url': posterUrl,
+    };
+
+    Map<String, dynamic> response;
+    if (isLocalFile) {
+      response = await ApiService.uploadFile(
+        '/proyek/${project.id}',
+        filePath: posterUrl,
+        fieldName: 'poster',
+        fields: payload.map((k, v) => MapEntry(k, v is List ? v.join(',') : v.toString())),
+      );
+    } else {
+      response = await ApiService.post('/proyek/${project.id}', payload);
+    }
+
+    if (response['success'] != true) {
+      throw Exception(response['message'] ?? 'Gagal memperbarui proyek');
+    }
+
+    final updatedData = response['data'] != null ? Map<String, dynamic>.from(response['data']) : null;
+    return project.copyWith(
+      title: updatedData?['nama_proyek']?.toString() ?? project.title,
+      description: updatedData?['deskripsi']?.toString() ?? project.description,
+      posterUrl: updatedData?['poster_url']?.toString() ?? project.posterUrl,
+    );
   }
 
   @override

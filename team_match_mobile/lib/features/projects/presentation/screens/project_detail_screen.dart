@@ -902,9 +902,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Anggota Tim yang Bergabung (${latestProject.members.length})',
-                    style: AppTypography.headingMedium,
+                  Expanded(
+                    child: Text(
+                      'Anggota Tim yang Bergabung (${latestProject.members.length})',
+                      style: AppTypography.headingMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -1049,9 +1053,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             color: AppColors.primary,
                           ),
                           SizedBox(width: 8),
-                          Text(
-                            'Kriteria Kolaborator',
-                            style: AppTypography.headingMedium,
+                          Expanded(
+                            child: Text(
+                              'Kriteria Kolaborator',
+                              style: AppTypography.headingMedium,
+                            ),
                           ),
                         ],
                       ),

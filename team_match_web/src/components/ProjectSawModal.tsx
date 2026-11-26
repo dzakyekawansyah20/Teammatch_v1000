@@ -107,7 +107,7 @@ export const ProjectSawModal: React.FC<ProjectSawModalProps> = ({ project, onClo
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h2 style={{ fontSize: '19px', fontWeight: 800, color: 'var(--color-text-primary)' }}>
-                    Rekomendasi Anggota Tim (SPK SAW)
+                    Rekomendasi Anggota Tim
                   </h2>
                   <span className="badge badge-primary" style={{ fontSize: '11px', padding: '2px 8px' }}>
                     {project.category}

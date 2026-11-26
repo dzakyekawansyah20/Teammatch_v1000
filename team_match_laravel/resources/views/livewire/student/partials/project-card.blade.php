@@ -42,25 +42,30 @@
         <div
             style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;"
         >
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <span class="badge {{ $categoryBadgeClass }}">
                     {{ $project->category ?: 'PJBL' }}
                 </span>
                 @if(isset($project->match_percentage))
-                    <span class="badge badge-sky" style="font-weight: 700; font-size: 11px;">
+                    <span class="badge badge-sky" style="font-weight: 800; font-size: 11px; background: #DBEAFE; color: #1D4ED8; border: 1px solid #93C5FD;">
                         <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
                         <span>{{ $project->match_percentage }}% Cocok</span>
+                    </span>
+                @endif
+                @if(isset($project->saw_score))
+                    <span class="badge" style="font-weight: 700; font-size: 11px; background-color: #F8FAFC; color: #1E3A8A; border: 1px solid #CBD5E1;">
+                        Skor SAW: {{ number_format($project->saw_score, 2) }}
                     </span>
                 @endif
             </div>
 
             <span
                 class="badge"
-                style="background-color: {{ $remainingSlots > 0 ? 'var(--color-primary-pale)' : '#F1F5F9' }}; color: {{ $remainingSlots > 0 ? 'var(--color-primary)' : 'var(--color-text-muted)' }}; border: 1px solid {{ $remainingSlots > 0 ? 'var(--color-primary-light)' : '#E2E8F0' }};"
+                style="background-color: {{ $remainingSlots > 0 ? 'var(--color-primary-pale)' : '#F1F5F9' }}; color: {{ $remainingSlots > 0 ? 'var(--color-primary)' : 'var(--color-text-muted)' }}; border: 1px solid {{ $remainingSlots > 0 ? 'var(--color-primary-light)' : '#E2E8F0' }}; font-weight: 700;"
             >
                 <i data-lucide="users" style="width: 12px; height: 12px;"></i>
                 <span>
-                    {{ $remainingSlots > 0 ? "Sisa {$remainingSlots} dari {$project->member_slots} Slot" : 'Kuota Penuh' }}
+                    {{ $remainingSlots > 0 ? "Anggota {$project->filled_slots}/{$project->member_slots} (Sisa {$remainingSlots} Slot)" : 'Kuota Penuh' }}
                 </span>
             </span>
         </div>
@@ -74,21 +79,40 @@
 
         {{-- Description Snippet --}}
         <p
-            style="font-size: 13.5px; color: var(--color-text-secondary); line-height: 1.45; margin-bottom: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;"
+            style="font-size: 13.5px; color: var(--color-text-secondary); line-height: 1.45; margin-bottom: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;"
         >
             {{ $project->description }}
         </p>
 
+        {{-- Kriteria Akademik & Target Prodi --}}
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+            <span style="font-size: 11px; font-weight: 600; color: #1E3A8A; background-color: #EFF6FF; padding: 2px 8px; border-radius: 6px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 4px;">
+                <i data-lucide="graduation-cap" style="width: 12px; height: 12px;"></i>
+                <span>Prodi: {{ !empty($project->target_programs) ? implode(', ', $project->target_programs) : ($project->prodi ?: 'Semua Prodi') }}</span>
+            </span>
+            <span style="font-size: 11px; font-weight: 600; color: #1E3A8A; background-color: #EFF6FF; padding: 2px 8px; border-radius: 6px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 4px;">
+                <i data-lucide="award" style="width: 12px; height: 12px;"></i>
+                <span>IPK: {{ isset($project->min_gpa) && $project->min_gpa ? 'Min ' . number_format($project->min_gpa, 2) : 'Terbuka' }}</span>
+            </span>
+        </div>
+
         {{-- Required Skills / Skill Slots Chips --}}
         <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+            @php
+                $matchedList = $project->matched_skills ?? [];
+            @endphp
             @foreach($project->required_skills ?? [] as $skill)
                 @php
                     $slotCount = $project->skill_slots[$skill] ?? null;
+                    $isMatched = in_array($skill, $matchedList, true);
                 @endphp
                 <span
-                    style="font-size: 11.5px; font-weight: 600; color: var(--color-text-primary); background-color: var(--color-surface-variant); padding: 3px 9px; border-radius: 8px; border: 1px solid #E2E8F0;"
+                    style="font-size: 11.5px; font-weight: 600; color: {{ $isMatched ? '#1D4ED8' : 'var(--color-text-primary)' }}; background-color: {{ $isMatched ? '#EFF6FF' : 'var(--color-surface-variant)' }}; padding: 3px 9px; border-radius: 8px; border: 1px solid {{ $isMatched ? '#BFDBFE' : '#E2E8F0' }}; display: inline-flex; align-items: center; gap: 3px;"
                 >
-                    {{ $skill }}{{ $slotCount ? " ({$slotCount} Org)" : '' }}
+                    @if($isMatched)
+                        <i data-lucide="check" style="width: 11px; height: 11px; color: #2563EB;"></i>
+                    @endif
+                    <span>{{ $skill }}{{ $slotCount ? " ({$slotCount} Org)" : '' }}</span>
                 </span>
             @endforeach
         </div>

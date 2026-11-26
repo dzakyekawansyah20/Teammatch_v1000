@@ -168,7 +168,7 @@
                         Belum Menginisiasi Proyek
                     </h3>
                     <p style="font-size: 13px; max-width: 360px; margin: 0 auto 16px;">
-                        Punya ide proyek PJBL menarik? Inisiasi proyek sekarang dan rekrut rekan tim dengan bantuan rekomendasi SPK SAW!
+                        Punya ide proyek PJBL menarik? Inisiasi proyek sekarang dan rekrut rekan tim dengan bantuan rekomendasi!
                     </p>
                     <button type="button" wire:click="openProjectForm" class="btn btn-primary btn-sm">
                         <i data-lucide="plus-circle" style="width: 15px; height: 15px;"></i>

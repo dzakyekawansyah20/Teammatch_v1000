@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../../profile/domain/models/student_profile.dart';
 import '../../../projects/domain/models/project.dart';
+import '../../domain/models/project_recommendation.dart';
 import '../../domain/models/recommendation.dart';
 import '../../domain/repositories/recommendation_repository.dart';
 
@@ -12,6 +13,10 @@ class RecommendationProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
+  List<ProjectRecommendation> _recommendedProjects = [];
+  bool _isLoadingProjects = false;
+  String? _projectErrorMessage;
+
   RecommendationProvider({
     required RecommendationRepository recommendationRepository,
   }) : _recommendationRepository = recommendationRepository;
@@ -20,6 +25,30 @@ class RecommendationProvider extends ChangeNotifier {
   Project? get selectedProject => _selectedProject;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  List<ProjectRecommendation> get recommendedProjects => _recommendedProjects;
+  bool get isLoadingProjects => _isLoadingProjects;
+  String? get projectErrorMessage => _projectErrorMessage;
+
+  Future<void> fetchRecommendedProjects(
+    String studentId, {
+    bool forceRefresh = false,
+  }) async {
+    if (_isLoadingProjects) return;
+    _isLoadingProjects = true;
+    _projectErrorMessage = null;
+    notifyListeners();
+
+    try {
+      _recommendedProjects = await _recommendationRepository
+          .getProjectRecommendationsForStudent(studentId: studentId);
+    } catch (e) {
+      _projectErrorMessage = e.toString();
+    } finally {
+      _isLoadingProjects = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> fetchRecommendations({
     required Project project,

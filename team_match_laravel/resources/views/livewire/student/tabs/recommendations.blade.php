@@ -148,6 +148,22 @@
                         $rank = $index + 1;
                         $isTop = $rank === 1;
                         $stu = $rec['student'];
+                        $availLower = strtolower($stu->availability ?? 'tersedia');
+                        $availBadgeClass = match($availLower) {
+                            'terbatas' => 'badge-warning',
+                            'sibuk' => 'badge-danger',
+                            default => 'badge-success',
+                        };
+                        $availBadgeStyle = match($availLower) {
+                            'terbatas' => 'background-color: #FEF3C7; color: #D97706; border: 1px solid #FCD34D;',
+                            'sibuk' => 'background-color: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5;',
+                            default => 'background-color: #DCFCE7; color: #16A34A; border: 1px solid #86EFAC;',
+                        };
+                        $availText = match($availLower) {
+                            'terbatas' => 'Terbatas',
+                            'sibuk' => 'Sibuk',
+                            default => 'Tersedia',
+                        };
                     @endphp
                     <div
                         wire:key="rec-card-{{ $stu->id }}"
@@ -167,16 +183,20 @@
                                     style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-border);"
                                 />
                                 <div>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                         <h4 style="font-size: 16.5px; font-weight: 800; color: var(--color-text-primary);">
                                             {{ $stu->name }}
                                         </h4>
+                                        <span class="badge {{ $availBadgeClass }}" style="{{ $availBadgeStyle }} font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">
+                                            <i data-lucide="clock" style="width: 12px; height: 12px;"></i>
+                                            <span>{{ $availText }}</span>
+                                        </span>
                                         @if($isTop)
                                             <span class="badge badge-success" style="font-size: 10.5px;">Rekomendasi Utama</span>
                                         @endif
                                     </div>
                                     <div style="font-size: 12px; color: var(--color-text-secondary); margin-top: 2px;">
-                                        {{ $stu->prodi }} • Angkatan {{ $stu->cohort }} • IPK {{ number_format($stu->gpa, 2) }} • {{ $stu->availability }}
+                                        {{ $stu->prodi }} • Angkatan {{ $stu->cohort }} • IPK {{ number_format($stu->gpa, 2) }}
                                     </div>
                                 </div>
                             </div>
@@ -252,16 +272,29 @@
                                 </button>
                             </div>
 
-                            <button
-                                type="button"
-                                data-invite-btn="{{ $stu->id }}"
-                                onclick="window.openGlobalInviteModal('{{ $stu->id }}', '{{ addslashes($stu->name) }}')"
-                                class="btn btn-sm btn-primary"
-                                style="font-size: 12.5px;"
-                            >
-                                <i data-lucide="send" style="width: 14px; height: 14px;"></i>
-                                <span>Undang ke Tim</span>
-                            </button>
+                            @if($availLower === 'sibuk')
+                                <button
+                                    type="button"
+                                    data-invite-btn="{{ $stu->id }}"
+                                    disabled
+                                    class="btn btn-sm"
+                                    style="font-size: 12.5px; background-color: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; cursor: not-allowed; opacity: 0.75;"
+                                >
+                                    <i data-lucide="slash" style="width: 14px; height: 14px;"></i>
+                                    <span>Tidak Menerima Ajakan</span>
+                                </button>
+                            @else
+                                <button
+                                    type="button"
+                                    data-invite-btn="{{ $stu->id }}"
+                                    onclick="window.openGlobalInviteModal('{{ $stu->id }}', '{{ addslashes($stu->name) }}', '{{ $availLower }}')"
+                                    class="btn btn-sm btn-primary"
+                                    style="font-size: 12.5px;"
+                                >
+                                    <i data-lucide="send" style="width: 14px; height: 14px;"></i>
+                                    <span>Undang ke Tim</span>
+                                </button>
+                            @endif
                         </div>
                     </div>
                 @endforeach

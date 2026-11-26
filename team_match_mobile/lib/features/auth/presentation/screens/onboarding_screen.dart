@@ -25,9 +25,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     _OnboardingItem(
       icon: Icons.auto_awesome_rounded,
-      title: 'Rekomendasi Cerdas SPK SAW',
+      title: 'Rekomendasi Cerdas',
       description:
-          'Dapatkan saran kandidat anggota terbaik melalui perhitungan Simple Additive Weighting berdasarkan kecocokan skill, minat, prodi, dan ketersediaan.',
+          'Dapatkan saran kandidat anggota terbaik melalui perhitungan objektif berdasarkan kecocokan skill, minat, prodi, dan ketersediaan.',
       badge: 'Transparan & Terukur',
     ),
     _OnboardingItem(

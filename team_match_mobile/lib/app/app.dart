@@ -28,7 +28,6 @@ import '../features/recommendations/presentation/providers/recommendation_provid
 import '../features/recommendations/presentation/screens/candidate_profile_screen.dart';
 import '../features/recommendations/presentation/screens/recommendations_screen.dart';
 import '../features/chat/presentation/screens/chat_room_screen.dart';
-import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/competitions/data/repositories/mock_competition_repository.dart';
 import '../features/competitions/domain/models/competition.dart';
 import '../features/competitions/domain/repositories/competition_repository.dart';
@@ -151,7 +150,6 @@ class TeamMatchApp extends StatelessWidget {
           AppRoutes.login: (context) => const LoginScreen(),
           AppRoutes.register: (context) => const RegisterScreen(),
           AppRoutes.myProjects: (context) => const MyProjectsScreen(),
-          AppRoutes.settings: (context) => const SettingsScreen(),
           AppRoutes.competitions: (context) => const CompetitionCatalogScreen(),
           AppRoutes.competitionReminders: (context) =>
               const CompetitionRemindersScreen(),

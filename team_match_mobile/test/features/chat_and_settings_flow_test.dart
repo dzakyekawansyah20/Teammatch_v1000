@@ -79,7 +79,7 @@ void main() {
     });
 
     testWidgets(
-      'SettingsScreen allows switching demo accounts and viewing app specs',
+      'ProfileScreen has cleaned action bar with logout only, no Demo Hub or Switcher',
       (WidgetTester tester) async {
         await tester.pumpWidget(const TeamMatchApp());
         await tester.pumpAndSettle();
@@ -93,31 +93,17 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tap Settings button in AppBar
-        await tester.tap(find.byIcon(Icons.settings_outlined));
-        await tester.pumpAndSettle();
+        // Verify Demo Hub and Ganti Akun Demo are removed from Profile
+        expect(find.byIcon(Icons.settings_outlined), findsNothing);
+        expect(find.byIcon(Icons.swap_horiz_rounded), findsNothing);
+        expect(find.text('Pengaturan & Demo Hub'), findsNothing);
+        expect(find.text('Ganti Akun Demo'), findsNothing);
+        expect(find.text('Buka Pengaturan & Demo Switcher'), findsNothing);
 
-        // Verify SettingsScreen content
-        expect(find.text('Pengaturan & Demo Hub'), findsOneWidget);
-        expect(find.text('Profil Mahasiswa Aktif'), findsOneWidget);
-        expect(find.text('Demo Switcher (Ganti Akun)'), findsOneWidget);
-        expect(find.text('Engine SPK'), findsOneWidget);
-        expect(find.text('Simple Additive Weighting (SAW)'), findsOneWidget);
-
-        // Find switch button for another student
-        final switchButtons = find.widgetWithText(OutlinedButton, 'Ganti');
-        expect(switchButtons, findsWidgets);
-
-        // Switch to another student account
-        await tester.tap(switchButtons.first);
-        await tester.pumpAndSettle();
-
-        // Pop back to profile
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-
-        // Verify profile is still active
+        // Verify Logout and Profile content remain intact
+        expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
         expect(find.text('Profil Saya'), findsOneWidget);
+        expect(find.text('Edit Profil Saya'), findsOneWidget);
       },
     );
   });

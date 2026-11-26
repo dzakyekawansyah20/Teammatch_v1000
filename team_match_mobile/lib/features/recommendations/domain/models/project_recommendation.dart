@@ -37,4 +37,60 @@ class ProjectRecommendation {
       'matched_skills': matchedSkills,
     };
   }
+
+  factory ProjectRecommendation.fromApiJson(Map<String, dynamic> json) {
+    final Map<String, dynamic> projectMap = (json['project'] is Map)
+        ? Map<String, dynamic>.from(json['project'] as Map)
+        : json;
+
+    final project = Project.fromApiJson(projectMap);
+    final score = double.tryParse(json['score']?.toString() ?? '0.0') ?? 0.0;
+
+    final rawScores = json['raw_values'] ?? json['criterion_scores'];
+    final Map<String, double> criterionScores = {};
+    if (rawScores is Map) {
+      rawScores.forEach((k, v) {
+        criterionScores[k.toString()] =
+            double.tryParse(v?.toString() ?? '0.0') ?? 0.0;
+      });
+    }
+
+    final normScores = json['normalized_values'] ?? json['normalized_scores'];
+    final Map<String, double> normalizedScores = {};
+    if (normScores is Map) {
+      normScores.forEach((k, v) {
+        normalizedScores[k.toString()] =
+            double.tryParse(v?.toString() ?? '0.0') ?? 0.0;
+      });
+    }
+
+    final weighted = json['weighted_contributions'];
+    final Map<String, double> weightedContributions = {};
+    if (weighted is Map) {
+      weighted.forEach((k, v) {
+        weightedContributions[k.toString()] =
+            double.tryParse(v?.toString() ?? '0.0') ?? 0.0;
+      });
+    }
+
+    List<String> matchedSkills = [];
+    if (json['matched_skills'] is List) {
+      matchedSkills = (json['matched_skills'] as List)
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    final matchReason = json['match_reason']?.toString() ?? '';
+
+    return ProjectRecommendation(
+      project: project,
+      score: score,
+      criterionScores: criterionScores,
+      normalizedScores: normalizedScores,
+      weightedContributions: weightedContributions,
+      matchReason: matchReason,
+      matchedSkills: matchedSkills,
+    );
+  }
 }

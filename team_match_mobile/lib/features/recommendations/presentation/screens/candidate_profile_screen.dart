@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_smart_image.dart';
+import '../../../../core/widgets/availability_badge.dart';
 import '../../../../core/widgets/skill_chip.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
@@ -57,6 +58,7 @@ class CandidateProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isBusy = candidate.availability.trim().toLowerCase() == 'sibuk';
     return Container(
       decoration: AppColors.atmosphericDecoration,
       child: Scaffold(
@@ -78,11 +80,13 @@ class CandidateProfileScreen extends StatelessWidget {
               children: [
                 AppButton(
                   key: const Key('candidate_profile_invite_button'),
-                  label: 'Ajukan Undangan Kolaborasi',
-                  icon: Icons.person_add_alt_1_rounded,
-                  variant: AppButtonVariant.primary,
-                  onPressed: () =>
-                      showInviteCandidateModal(context, candidate: candidate),
+                  label: isBusy ? 'Tidak Menerima Ajakan' : 'Ajukan Undangan Kolaborasi',
+                  icon: isBusy ? Icons.do_not_disturb_on_rounded : Icons.person_add_alt_1_rounded,
+                  variant: isBusy ? AppButtonVariant.outline : AppButtonVariant.primary,
+                  onPressed: isBusy
+                      ? null
+                      : () =>
+                          showInviteCandidateModal(context, candidate: candidate),
                 ),
                 const SizedBox(height: 10),
                 AppButton(
@@ -155,35 +159,7 @@ class CandidateProfileScreen extends StatelessWidget {
                               spacing: 8,
                               runSpacing: 4,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: candidate.availability == 'Tersedia'
-                                        ? AppColors.successLight
-                                        : AppColors.warningLight,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color:
-                                          candidate.availability == 'Tersedia'
-                                          ? AppColors.success.withAlpha(60)
-                                          : AppColors.warning.withAlpha(60),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Status: ${candidate.availability}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color:
-                                          candidate.availability == 'Tersedia'
-                                          ? const Color(0xFF166534)
-                                          : const Color(0xFFB45309),
-                                    ),
-                                  ),
-                                ),
+                                AvailabilityBadge(availability: candidate.availability),
                                 if (candidate.portfolioVerificationStatus ==
                                     'verified')
                                   Container(

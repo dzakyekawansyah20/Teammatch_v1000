@@ -6,6 +6,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
+import '../../../profile/domain/models/student_profile.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../../projects/domain/models/project.dart';
 import '../../../projects/presentation/providers/project_provider.dart';
@@ -372,7 +373,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                         ].join(', ');
 
                         return Text(
-                          'Perankingan dihitung dengan SPK SAW berdasarkan bobot preset $_selectedPreset: $parts.',
+                          'Perankingan dihitung berdasarkan bobot preset $_selectedPreset: $parts.',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
@@ -425,17 +426,40 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                     itemCount: recProv.recommendations.length,
                     itemBuilder: (context, index) {
                       final rec = recProv.recommendations[index];
-                      final candidate = profileProv.allProfiles.firstWhere(
-                        (p) => p.id == rec.candidateId,
-                        orElse: () => profileProv.allProfiles.first,
-                      );
+                      final candidate = rec.candidateProfile ??
+                          profileProv.allProfiles.firstWhere(
+                            (p) => p.id == rec.candidateId,
+                            orElse: () => profileProv.allProfiles.isNotEmpty
+                                ? profileProv.allProfiles.first
+                                : StudentProfile(
+                                    id: rec.candidateId,
+                                    fullName: 'Mahasiswa ${rec.candidateId}',
+                                    studentNumberMock: '-',
+                                    studyProgram: 'Teknik Informatika',
+                                    cohortYear: 2024,
+                                    bio: '',
+                                    skills: const [],
+                                    interests: const [],
+                                    portfolioLinks: const [],
+                                    portfolioItems: const [],
+                                    availability: rec.candidateAvailability ?? 'Tersedia',
+                                    createdAt: DateTime.now(),
+                                    updatedAt: DateTime.now(),
+                                  ),
+                          );
+
+                      final effectiveCandidate = (rec.candidateAvailability != null &&
+                              rec.candidateAvailability!.isNotEmpty &&
+                              rec.candidateAvailability != candidate.availability)
+                          ? candidate.copyWith(availability: rec.candidateAvailability!)
+                          : candidate;
 
                       return RecommendationCard(
                         rank: index + 1,
                         recommendation: rec,
-                        candidate: candidate,
+                        candidate: effectiveCandidate,
                         project: _currentProject,
-                        onChatPressed: () => _handleStartChat(candidate.id),
+                        onChatPressed: () => _handleStartChat(effectiveCandidate.id),
                       );
                     },
                   );

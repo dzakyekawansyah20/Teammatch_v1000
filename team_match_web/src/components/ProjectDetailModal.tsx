@@ -706,7 +706,7 @@ export const ProjectDetailModal: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                 <Sparkles size={16} color="var(--color-primary)" />
                 <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-primary-dark)' }}>
-                  Prioritas Rekomendasi (Bobot Kriteria SPK SAW Proyek)
+                  Prioritas Rekomendasi (Bobot Kriteria Proyek)
                 </h4>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>

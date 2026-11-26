@@ -8,7 +8,6 @@ import 'package:team_match_mobile/features/profile/presentation/providers/profil
 import 'package:team_match_mobile/features/projects/data/repositories/mock_invitation_repository.dart';
 import 'package:team_match_mobile/features/projects/data/repositories/mock_join_request_repository.dart';
 import 'package:team_match_mobile/features/projects/data/repositories/mock_project_repository.dart';
-import 'package:team_match_mobile/features/projects/domain/models/project_invitation.dart';
 import 'package:team_match_mobile/features/projects/presentation/providers/invitation_provider.dart';
 import 'package:team_match_mobile/features/projects/presentation/providers/project_provider.dart';
 import 'package:team_match_mobile/features/projects/presentation/screens/invitations_screen.dart';
@@ -66,116 +65,158 @@ void main() {
           ChangeNotifierProvider<InvitationProvider>.value(value: invProv),
           ChangeNotifierProvider<RecommendationProvider>.value(value: recProv),
         ],
-        child: MaterialApp(
-          home: child,
-        ),
+        child: MaterialApp(home: child),
       );
     }
 
-    testWidgets('1. RecommendationsScreen renders 4 preset choice chips and switches presets', (tester) async {
-      final projects = projectProv.projects;
-      final targetProject = projects.first;
+    testWidgets(
+      '1. RecommendationsScreen renders 4 preset choice chips and switches presets',
+      (tester) async {
+        final projects = projectProv.projects;
+        final targetProject = projects.first;
 
-      await tester.pumpWidget(
-        createTestWidget(
-          RecommendationsScreen(initialProject: targetProject),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestWidget(
+            RecommendationsScreen(initialProject: targetProject),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Check title and notice banner
-      expect(find.text('Rekomendasi Anggota Tim'), findsOneWidget);
-      expect(find.textContaining('Perankingan dihitung dengan SPK SAW'), findsOneWidget);
+        // Check title and notice banner
+        expect(find.text('Rekomendasi Anggota Tim'), findsOneWidget);
+        expect(
+          find.textContaining('Perankingan dihitung berdasarkan bobot preset'),
+          findsOneWidget,
+        );
 
-      // Check all 4 presets chips exist
-      expect(find.byKey(const Key('preset_chip_Standar Berimbang')), findsOneWidget);
-      expect(find.byKey(const Key('preset_chip_Fokus Akademik')), findsOneWidget);
-      expect(find.byKey(const Key('preset_chip_Fokus Portofolio')), findsOneWidget);
-      expect(find.byKey(const Key('preset_chip_Fokus Keahlian')), findsOneWidget);
+        // Check all 4 presets chips exist
+        expect(
+          find.byKey(const Key('preset_chip_Standar Berimbang')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('preset_chip_Fokus Akademik')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('preset_chip_Fokus Portofolio')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('preset_chip_Fokus Keahlian')),
+          findsOneWidget,
+        );
 
-      // Select 'Fokus Keahlian'
-      final chipKeahlian = find.byKey(const Key('preset_chip_Fokus Keahlian'));
-      await tester.ensureVisible(chipKeahlian);
-      await tester.tap(chipKeahlian);
-      await tester.pumpAndSettle();
+        // Select 'Fokus Keahlian'
+        final chipKeahlian = find.byKey(
+          const Key('preset_chip_Fokus Keahlian'),
+        );
+        await tester.ensureVisible(chipKeahlian);
+        await tester.tap(chipKeahlian);
+        await tester.pumpAndSettle();
 
-      // Notice banner updates to Fokus Keahlian
-      expect(find.textContaining('Fokus Keahlian: Skill (50%)'), findsOneWidget);
+        // Notice banner updates to Fokus Keahlian
+        expect(
+          find.textContaining('Fokus Keahlian: Skill (50%)'),
+          findsOneWidget,
+        );
 
-      // Select 'Fokus Portofolio'
-      final chipPorto = find.byKey(const Key('preset_chip_Fokus Portofolio'));
-      await tester.ensureVisible(chipPorto);
-      await tester.tap(chipPorto);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Fokus Portofolio: Skill (20%)'), findsOneWidget);
-      expect(find.textContaining('Portofolio (50%)'), findsOneWidget);
-    });
+        // Select 'Fokus Portofolio'
+        final chipPorto = find.byKey(const Key('preset_chip_Fokus Portofolio'));
+        await tester.ensureVisible(chipPorto);
+        await tester.tap(chipPorto);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Fokus Portofolio: Skill (20%)'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Portofolio (50%)'), findsOneWidget);
+      },
+    );
 
-    testWidgets('2. RecommendationsScreen cards display rank, candidate details, and invite button', (tester) async {
-      final projects = projectProv.projects;
-      final targetProject = projects.first;
+    testWidgets(
+      '2. RecommendationsScreen cards display rank, candidate details, and invite button',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.pumpWidget(
-        createTestWidget(
-          RecommendationsScreen(initialProject: targetProject),
-        ),
-      );
-      await tester.pumpAndSettle();
+        final projects = projectProv.projects;
+        final targetProject = projects.first;
 
-      // Verify #1 rank appears
-      expect(find.text('#1'), findsOneWidget);
-      expect(find.text('Kecocokan'), findsWidgets);
+        await tester.pumpWidget(
+          createTestWidget(
+            RecommendationsScreen(initialProject: targetProject),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Verify 'Ajukan Undangan Tim' button exists on cards
-      final inviteButtons = find.widgetWithText(ElevatedButton, 'Ajukan Undangan Tim');
-      expect(inviteButtons, findsWidgets);
+        // Verify #1 rank appears
+        expect(find.text('#1'), findsOneWidget);
+        expect(find.text('Kecocokan'), findsWidgets);
 
-      // Tap 'Ajukan Undangan Tim' on the first candidate
-      await tester.ensureVisible(inviteButtons.first);
-      await tester.pumpAndSettle();
-      await tester.tap(inviteButtons.first);
-      await tester.pumpAndSettle();
+        // Verify 'Ajukan Undangan Tim' button exists on cards
+        final inviteButtons = find.widgetWithText(
+          ElevatedButton,
+          'Ajukan Undangan Tim',
+        );
+        expect(inviteButtons, findsWidgets);
 
-      // Verify bottom sheet modal opened
-      expect(find.text('Ajukan Undangan Tim'), findsWidgets);
-      expect(find.byKey(const Key('send_invitation_submit_button')), findsOneWidget);
-    });
+        // Tap 'Ajukan Undangan Tim' on the first candidate
+        await tester.ensureVisible(inviteButtons.first);
+        await tester.pumpAndSettle();
+        await tester.tap(inviteButtons.first);
+        await tester.pumpAndSettle();
 
-    testWidgets('3. InvitationsScreen displays incoming and outgoing invitations with action buttons', (tester) async {
-      await tester.pumpWidget(
-        createTestWidget(
-          const InvitationsScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        // Verify bottom sheet modal opened
+        expect(find.text('Ajukan Undangan Tim'), findsWidgets);
+        expect(
+          find.byKey(const Key('send_invitation_submit_button')),
+          findsOneWidget,
+        );
+      },
+    );
 
-      // Verify tab headers
-      expect(find.text('Undangan Masuk'), findsOneWidget);
-      expect(find.text('Undangan Keluar'), findsOneWidget);
+    testWidgets(
+      '3. InvitationsScreen displays incoming and outgoing invitations with action buttons',
+      (tester) async {
+        await tester.pumpWidget(createTestWidget(const InvitationsScreen()));
+        await tester.pumpAndSettle();
 
-      // In tab 1 (Undangan Masuk): pending invitation has quick 'Terima' and 'Tolak' buttons
-      expect(find.byKey(const Key('btn_accept_inv_inv-1')), findsOneWidget);
-      expect(find.byKey(const Key('btn_decline_inv_inv-1')), findsOneWidget);
+        // Verify tab headers
+        expect(find.text('Undangan Masuk'), findsOneWidget);
+        expect(find.text('Undangan Keluar'), findsOneWidget);
 
-      // Switch to Tab 2: 'Undangan Keluar'
-      await tester.tap(find.text('Undangan Keluar'));
-      await tester.pumpAndSettle();
+        // In tab 1 (Undangan Masuk): pending invitation has quick 'Terima' and 'Tolak' buttons
+        expect(find.byKey(const Key('btn_accept_inv_inv-1')), findsOneWidget);
+        expect(find.byKey(const Key('btn_decline_inv_inv-1')), findsOneWidget);
 
-      // Verify 'Batalkan Undangan' button exists for pending sent invitations
-      final cancelButtons = find.widgetWithText(OutlinedButton, 'Batalkan Undangan');
-      expect(cancelButtons, findsWidgets);
+        // Switch to Tab 2: 'Undangan Keluar'
+        await tester.tap(find.text('Undangan Keluar'));
+        await tester.pumpAndSettle();
 
-      // Tap 'Batalkan Undangan'
-      await tester.tap(cancelButtons.first);
-      await tester.pumpAndSettle();
+        // Verify 'Batalkan Undangan' button exists for pending sent invitations
+        final cancelButtons = find.widgetWithText(
+          OutlinedButton,
+          'Batalkan Undangan',
+        );
+        expect(cancelButtons, findsWidgets);
 
-      // Verify confirmation dialog appears
-      expect(find.text('Ya, Batalkan'), findsOneWidget);
-      await tester.tap(find.text('Ya, Batalkan'));
-      await tester.pumpAndSettle();
+        // Tap 'Batalkan Undangan'
+        await tester.tap(cancelButtons.first);
+        await tester.pumpAndSettle();
 
-      // Verify snackbar confirmed
-      expect(find.text('Undangan berhasil dibatalkan.'), findsOneWidget);
-    });
+        // Verify confirmation dialog appears
+        expect(find.text('Ya, Batalkan'), findsOneWidget);
+        await tester.tap(find.text('Ya, Batalkan'));
+        await tester.pumpAndSettle();
+
+        // Verify snackbar confirmed
+        expect(find.text('Undangan berhasil dibatalkan.'), findsOneWidget);
+      },
+    );
   });
 }

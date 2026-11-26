@@ -4,7 +4,24 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  static const String baseUrl = 'http://127.0.0.1:8000/api';
+  /// Base URL API Laravel.
+  /// Dapat dikonfigurasi melalui `--dart-define=API_BASE_URL=...` saat build/run pada HP fisik,
+  /// atau menggunakan `setBaseUrl(...)` secara dinamis.
+  static String _baseUrl = const String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000/api',
+  );
+
+  static String get baseUrl => _baseUrl;
+
+  static set baseUrl(String url) {
+    _baseUrl = url.endsWith('/') ? '${url.substring(0, url.length - 1)}/api' : (url.endsWith('/api') ? url : '$url/api');
+  }
+
+  static void setBaseUrl(String url) {
+    baseUrl = url;
+  }
+
   static final http.Client _client = http.Client();
 
   /// Mengembalikan asal (origin/host) dasar dari server Laravel

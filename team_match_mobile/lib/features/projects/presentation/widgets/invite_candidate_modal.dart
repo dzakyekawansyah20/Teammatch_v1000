@@ -22,6 +22,18 @@ Future<void> showInviteCandidateModal(
 
   if (currentStudent == null) return;
 
+  if (candidate.availability.trim().toLowerCase() == 'sibuk') {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Mahasiswa sedang berstatus Sibuk dan tidak menerima ajakan bergabung saat ini.',
+        ),
+        backgroundColor: AppColors.error,
+      ),
+    );
+    return;
+  }
+
   // Find candidate eligible projects (owned by current student)
   final ownedProjects = projectProv.projects
       .where((p) => p.ownerId == currentStudent.id && p.isOpen)

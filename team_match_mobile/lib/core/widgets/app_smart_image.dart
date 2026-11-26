@@ -75,7 +75,7 @@ class AppSmartImage extends StatelessWidget {
     final source = imageSource?.trim();
 
     Widget placeholder = Container(
-      width: width,
+      width: width ?? double.infinity,
       height: height,
       color: AppColors.primaryPale,
       child: Center(
@@ -110,7 +110,7 @@ class AppSmartImage extends StatelessWidget {
     if (AppImageHelper.isNetworkSource(resolved)) {
       imageWidget = Image.network(
         resolved,
-        width: width,
+        width: width ?? double.infinity,
         height: height,
         fit: fit,
         errorBuilder: (context, error, stackTrace) => placeholder,
@@ -120,7 +120,7 @@ class AppSmartImage extends StatelessWidget {
         final file = File(resolved);
         imageWidget = Image.file(
           file,
-          width: width,
+          width: width ?? double.infinity,
           height: height,
           fit: fit,
           errorBuilder: (context, error, stackTrace) => placeholder,

@@ -33,7 +33,7 @@
                             {{ $selectedProj->title }}
                         </h2>
                         <p style="font-size: 12.5px; color: var(--color-text-secondary); margin-top: 4px;">
-                            Inisiator: <strong>{{ $selectedProj->owner_name }}</strong> ({{ $selectedProj->prodi }}) • Batas: {{ $selectedProj->deadline }}
+                            Inisiator: <strong>{{ $selectedProj->owner_name }}</strong> • Target Prodi: <strong>{{ !empty($selectedProj->target_programs) ? implode(', ', $selectedProj->target_programs) : ($selectedProj->prodi ?: 'Semua Prodi') }}</strong> • Batas: {{ $selectedProj->deadline }}
                         </p>
                     </div>
 
@@ -206,7 +206,7 @@
                         {{ $editingProjectId ? 'Edit Informasi Proyek PJBL' : 'Inisiasi Lowongan Proyek PJBL Baru' }}
                     </h3>
                     <p style="font-size: 12px; color: var(--color-text-secondary); margin-top: 2px;">
-                        Tentukan target kuota tim, keahlian yang dicari, dan kriteria kecocokan SPK SAW.
+                        Tentukan target kuota tim, keahlian yang dicari, dan kriteria kecocokan.
                     </p>
                 </div>
                 <button type="button" wire:click="closeAllModals" class="btn-icon" style="width: 32px; height: 32px;">
@@ -220,36 +220,65 @@
                     <input type="text" wire:model="formTitle" required placeholder="Contoh: Sistem Cerdas Pemilah Sampah Berbasis IoT & Mobile" class="input-field" style="height: 40px;" />
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                    <div>
-                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Program Studi:</label>
-                        <select wire:model="formProdi" required class="input-field" style="height: 40px;">
-                            <option value="TRPL">TRPL</option>
-                            <option value="TRI">TRI</option>
-                            <option value="TRE">TRE</option>
-                            <option value="MI">MI</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Kategori Bidang:</label>
-                        <select wire:model="formCategory" class="input-field" style="height: 40px;">
-                            <option value="">-- Pilih Kategori --</option>
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 6px;">
+                        Target Program Studi (Dapat memilih lebih dari satu):
+                    </label>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        @foreach(['TRPL', 'TRI', 'TRE', 'MI'] as $prodiOpt)
                             @php
-                                $categoryOptions = [
-                                    'IoT & Lingkungan', 'EdTech', 'Healthcare', 'Artificial Intelligence',
-                                    'Mobile App', 'Sistem Informasi', 'FinTech', 'UI/UX Design',
-                                    'Software Dev', 'Data Science', 'Business', 'KTI'
-                                ];
+                                $isSelected = in_array($prodiOpt, $formTargetPrograms ?? []);
                             @endphp
-                            @foreach($categoryOptions as $catOpt)
-                                <option value="{{ $catOpt }}">{{ $catOpt }}</option>
-                            @endforeach
-                            @if(!empty($formCategory) && !in_array($formCategory, $categoryOptions))
-                                <option value="{{ $formCategory }}">{{ $formCategory }}</option>
-                            @endif
-                        </select>
+                            <button
+                                type="button"
+                                wire:click="toggleTargetProgram('{{ $prodiOpt }}')"
+                                style="
+                                    display: inline-flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    padding: 7px 14px;
+                                    border-radius: 8px;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    cursor: pointer;
+                                    transition: all 0.15s ease;
+                                    background-color: {{ $isSelected ? '#EFF6FF' : '#F8FAFC' }};
+                                    color: {{ $isSelected ? '#1D4ED8' : '#64748B' }};
+                                    border: 1.5px solid {{ $isSelected ? '#3B82F6' : '#E2E8F0' }};
+                                "
+                            >
+                                @if($isSelected)
+                                    <i data-lucide="check" style="width: 14px; height: 14px; color: #2563EB;"></i>
+                                @endif
+                                <span>{{ $prodiOpt }}</span>
+                            </button>
+                        @endforeach
                     </div>
+                    @if(empty($formTargetPrograms))
+                        <span style="font-size: 11px; color: #EF4444; margin-top: 4px; display: block;">
+                            Wajib memilih minimal satu Program Studi.
+                        </span>
+                    @endif
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">Kategori Bidang:</label>
+                    <select wire:model="formCategory" class="input-field" style="height: 40px;">
+                        <option value="">-- Pilih Kategori --</option>
+                        @php
+                            $categoryOptions = [
+                                'IoT & Lingkungan', 'EdTech', 'Healthcare', 'Artificial Intelligence',
+                                'Mobile App', 'Sistem Informasi', 'FinTech', 'UI/UX Design',
+                                'Software Dev', 'Data Science', 'Business', 'KTI'
+                            ];
+                        @endphp
+                        @foreach($categoryOptions as $catOpt)
+                            <option value="{{ $catOpt }}">{{ $catOpt }}</option>
+                        @endforeach
+                        @if(!empty($formCategory) && !in_array($formCategory, $categoryOptions))
+                            <option value="{{ $formCategory }}">{{ $formCategory }}</option>
+                        @endif
+                    </select>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -264,9 +293,61 @@
                     </div>
                 </div>
 
+                <!-- Upload Poster / Pamflet Proyek -->
                 <div>
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 5px;">URL Gambar Pamflet/Poster (Opsional):</label>
-                    <input type="text" wire:model="formPosterUrl" placeholder="https://..." class="input-field" style="height: 40px;" />
+                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 6px;">
+                        Poster / Pamflet Proyek (Opsional):
+                    </label>
+
+                    @php
+                        $hasFilePreview = $formPosterFile && method_exists($formPosterFile, 'temporaryUrl');
+                        $currentPosterDisplay = $hasFilePreview ? $formPosterFile->temporaryUrl() : ($formPosterUrl ?: null);
+                    @endphp
+
+                    @if($currentPosterDisplay)
+                        <div style="position: relative; border-radius: 12px; overflow: hidden; margin-bottom: 10px; max-height: 180px; border: 1.5px solid var(--color-border); background-color: #F8FAFC; display: flex; justify-content: center; align-items: center;">
+                            <img src="{{ $currentPosterDisplay }}" alt="Preview Poster" style="width: 100%; max-height: 180px; object-fit: cover;" />
+                            <div style="position: absolute; top: 8px; right: 8px; display: flex; gap: 6px;">
+                                <label for="posterFileInput" class="btn btn-sm" style="background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); color: #FFF; border: none; font-size: 11px; padding: 4px 10px; cursor: pointer; border-radius: 6px;">
+                                    <i data-lucide="refresh-cw" style="width: 12px; height: 12px;"></i>
+                                    <span>Ganti Gambar</span>
+                                </label>
+                                <button type="button" wire:click="removePosterImage" class="btn btn-sm" style="background: rgba(220, 38, 38, 0.85); backdrop-filter: blur(4px); color: #FFF; border: none; font-size: 11px; padding: 4px 10px; cursor: pointer; border-radius: 6px;">
+                                    <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+                                    <span>Hapus</span>
+                                </button>
+                            </div>
+                        </div>
+                    @else
+                        <div style="border: 2px dashed #CBD5E1; border-radius: 12px; padding: 18px; text-align: center; background: #F8FAFC; transition: all 0.2s ease; cursor: pointer;" onclick="document.getElementById('posterFileInput').click();">
+                            <i data-lucide="image-plus" style="width: 28px; height: 28px; color: #64748B; margin: 0 auto 6px auto; display: block;"></i>
+                            <div style="font-size: 12.5px; font-weight: 700; color: #1E293B; margin-bottom: 2px;">
+                                Unggah File Poster / Pamflet dari Komputer
+                            </div>
+                            <div style="font-size: 11px; color: #64748B;">
+                                Format JPG, PNG, WEBP (Maksimal 5 MB)
+                            </div>
+                        </div>
+                    @endif
+
+                    <input
+                        type="file"
+                        id="posterFileInput"
+                        wire:model="formPosterFile"
+                        accept="image/png, image/jpeg, image/jpg, image/webp"
+                        style="display: none;"
+                    />
+
+                    <div wire:loading wire:target="formPosterFile" style="font-size: 11px; color: var(--color-primary); margin-top: 4px; font-weight: 600;">
+                        <i data-lucide="loader" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle;"></i>
+                        <span>Memproses gambar...</span>
+                    </div>
+
+                    @error('formPosterFile')
+                        <span style="font-size: 11px; color: #EF4444; margin-top: 4px; display: block; font-weight: 600;">
+                            {{ $message }}
+                        </span>
+                    @enderror
                 </div>
 
                 <!-- Suggested Skills -->
@@ -305,7 +386,7 @@
                                 Pengaturan Rekomendasi Anggota
                             </label>
                             <span style="font-size: 11.5px; color: #64748B;">
-                                Tentukan prioritas kriteria penilaian rekomendasi anggota tim (SPK SAW)
+                                Tentukan prioritas kriteria penilaian rekomendasi anggota tim
                             </span>
                         </div>
                         <span style="display: inline-block; padding: 4px 10px; font-size: 11px; font-weight: 800; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px;">
@@ -565,7 +646,11 @@
         btn.disabled = isFull;
     };
 
-    window.openGlobalInviteModal = function (candidateId, candidateName) {
+    window.openGlobalInviteModal = function (candidateId, candidateName, candidateAvailability) {
+        if (candidateAvailability && candidateAvailability.toLowerCase() === 'sibuk') {
+            window.showGlobalInviteToast('Mahasiswa sedang berstatus sibuk dan tidak menerima ajakan.', true);
+            return;
+        }
         const modal = document.getElementById('globalInviteModal');
         if (!modal) return;
         const targetInput = document.getElementById('globalInviteTargetId');
@@ -757,10 +842,34 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
                     <div style="display: flex; align-items: center; gap: 14px;">
                         <img src="{{ $cand->avatar }}" alt="{{ $cand->name }}" style="width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--color-primary);" />
+                        @php
+                            $candDetailAvail = strtolower($cand->availability ?? 'tersedia');
+                            $candDetailBadgeClass = match($candDetailAvail) {
+                                'terbatas' => 'badge-warning',
+                                'sibuk' => 'badge-danger',
+                                default => 'badge-success',
+                            };
+                            $candDetailBadgeStyle = match($candDetailAvail) {
+                                'terbatas' => 'background-color: #FEF3C7; color: #D97706; border: 1px solid #FCD34D;',
+                                'sibuk' => 'background-color: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5;',
+                                default => 'background-color: #DCFCE7; color: #16A34A; border: 1px solid #86EFAC;',
+                            };
+                            $candDetailAvailText = match($candDetailAvail) {
+                                'terbatas' => 'Terbatas',
+                                'sibuk' => 'Sibuk',
+                                default => 'Tersedia',
+                            };
+                        @endphp
                         <div>
-                            <h3 style="font-size: 17px; font-weight: 800; color: var(--color-text-primary);">
-                                {{ $cand->name }}
-                            </h3>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <h3 style="font-size: 17px; font-weight: 800; color: var(--color-text-primary);">
+                                    {{ $cand->name }}
+                                </h3>
+                                <span class="badge {{ $candDetailBadgeClass }}" style="{{ $candDetailBadgeStyle }} font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">
+                                    <i data-lucide="clock" style="width: 12px; height: 12px;"></i>
+                                    <span>{{ $candDetailAvailText }}</span>
+                                </span>
+                            </div>
                             <p style="font-size: 12px; color: var(--color-text-secondary); margin-top: 2px;">
                                 NIM: {{ $cand->nim }} • {{ $cand->prodi }} (Angkatan {{ $cand->cohort }})
                             </p>
@@ -820,15 +929,27 @@
                         <span>Kirim Chat</span>
                     </button>
 
-                    <button
-                        type="button"
-                        wire:click="openInviteCandidateModal('{{ $cand->id }}')"
-                        class="btn btn-sm btn-primary"
-                        style="font-size: 12px;"
-                    >
-                        <i data-lucide="send" style="width: 14px; height: 14px;"></i>
-                        <span>Undang ke Tim</span>
-                    </button>
+                    @if($candDetailAvail === 'sibuk')
+                        <button
+                            type="button"
+                            disabled
+                            class="btn btn-sm"
+                            style="font-size: 12px; background-color: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; cursor: not-allowed; opacity: 0.75;"
+                        >
+                            <i data-lucide="slash" style="width: 14px; height: 14px;"></i>
+                            <span>Tidak Menerima Ajakan</span>
+                        </button>
+                    @else
+                        <button
+                            type="button"
+                            wire:click="openInviteCandidateModal('{{ $cand->id }}')"
+                            class="btn btn-sm btn-primary"
+                            style="font-size: 12px;"
+                        >
+                            <i data-lucide="send" style="width: 14px; height: 14px;"></i>
+                            <span>Undang ke Tim</span>
+                        </button>
+                    @endif
                 </div>
             </div>
         </div>

@@ -11,7 +11,6 @@ class AppRoutes {
   static const String myProjects = '/my-projects';
   static const String candidateProfile = '/candidate-profile';
   static const String chatRoom = '/chat-room';
-  static const String settings = '/settings';
   static const String editProfile = '/edit-profile';
   static const String competitions = '/competitions';
   static const String competitionDetail = '/competition-detail';

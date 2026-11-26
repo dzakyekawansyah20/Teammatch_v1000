@@ -119,7 +119,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
     _deadline = p?.deadline ?? DateTime.now().add(const Duration(days: 60));
 
     if (p?.preset != null && _officialPresets.contains(p!.preset)) {
-      _selectedPreset = p!.preset!;
+      _selectedPreset = p.preset!;
       _weights = Map.from(SawEngine.defaultWeightPresets[_selectedPreset]!);
     } else if (p?.criteriaWeights != null && p!.criteriaWeights!.isNotEmpty) {
       _weights = Map.from(p.criteriaWeights!);
@@ -344,168 +344,184 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Poster / Pamflet Lowongan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  final picker = ImagePicker();
-                  final picked = await picker.pickImage(
-                    source: ImageSource.gallery,
-                    maxWidth: 1600,
-                    maxHeight: 1600,
-                    imageQuality: 85,
-                  );
-                  if (picked != null) {
-                    setState(() => _posterUrl = picked.path);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  }
-                },
-                icon: const Icon(Icons.photo_library_outlined, size: 18),
-                label: const Text('Pilih dari Galeri Foto HP'),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 44),
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Row(
-              children: [
-                Expanded(child: Divider()),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    'atau pilih template',
-                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+      builder: (ctx) => SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Pilih template poster relevan:',
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: samplePosters.map((url) {
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() => _posterUrl = url);
-                      Navigator.of(ctx).pop();
-                    },
-                    child: Container(
-                      width: 120,
-                      height: 75,
-                      margin: const EdgeInsets.only(right: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _posterUrl == url
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          width: 3,
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Poster / Pamflet Lowongan',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    try {
+                      final picker = ImagePicker();
+                      final picked = await picker.pickImage(
+                        source: ImageSource.gallery,
+                        maxWidth: 1600,
+                        maxHeight: 1600,
+                        imageQuality: 85,
+                      );
+                      if (picked != null) {
+                        setState(() => _posterUrl = picked.path);
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Gagal memilih gambar dari galeri: $e'),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Pilih dari Galeri Foto HP'),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 44),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      'atau pilih template',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    ),
+                  ),
+                  const Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Pilih template poster relevan:',
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 75,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: samplePosters.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final url = samplePosters[index];
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() => _posterUrl = url);
+                        Navigator.of(ctx).pop();
+                      },
+                      child: Container(
+                        width: 120,
+                        height: 75,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _posterUrl == url
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            width: 3,
+                          ),
                         ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(5),
-                        child: Image.network(
-                          url,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            color: AppColors.primaryLight.withAlpha(50),
-                            child: const Icon(
-                              Icons.image,
-                              size: 24,
-                              color: AppColors.textMuted,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(5),
+                          child: Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: AppColors.primaryLight.withAlpha(50),
+                              child: const Icon(
+                                Icons.image,
+                                size: 24,
+                                color: AppColors.textMuted,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Atau masukkan URL gambar / pamflet online:',
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: urlController,
-                    decoration: const InputDecoration(
-                      hintText: 'https://...',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+              const SizedBox(height: 20),
+              const Text(
+                'Atau masukkan URL gambar / pamflet online:',
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: urlController,
+                      decoration: const InputDecoration(
+                        hintText: 'https://...',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () {
-                    final trimmed = urlController.text.trim();
-                    setState(
-                      () => _posterUrl = trimmed.isEmpty ? null : trimmed,
-                    );
-                    Navigator.of(ctx).pop();
-                  },
-                  child: const Text('Terapkan'),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () {
+                      final trimmed = urlController.text.trim();
+                      setState(
+                        () => _posterUrl = trimmed.isEmpty ? null : trimmed,
+                      );
+                      Navigator.of(ctx).pop();
+                    },
+                    child: const Text('Terapkan'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -693,37 +709,41 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                 if (_posterUrl != null && _posterUrl!.isNotEmpty) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Stack(
-                      children: [
-                        AspectRatio(
-                          aspectRatio: 16 / 9,
-                          child: AppSmartImage(
-                            imageSource: _posterUrl,
-                            fit: BoxFit.cover,
-                            fallbackIcon: Icons.image_outlined,
-                            fallbackLabel: 'Pamflet Proyek',
-                          ),
-                        ),
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Material(
-                            color: Colors.black54,
-                            shape: const CircleBorder(),
-                            child: IconButton(
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                              tooltip: 'Hapus Poster',
-                              onPressed: () {
-                                setState(() => _posterUrl = null);
-                              },
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AppSmartImage(
+                              imageSource: _posterUrl,
+                              fit: BoxFit.cover,
+                              fallbackIcon: Icons.image_outlined,
+                              fallbackLabel: 'Pamflet Proyek',
                             ),
-                          ),
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: Material(
+                                color: Colors.black54,
+                                shape: const CircleBorder(),
+                                child: IconButton(
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                  tooltip: 'Hapus Poster',
+                                  onPressed: () {
+                                    setState(() => _posterUrl = null);
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -766,7 +786,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Pilih template atau masukkan URL gambar pamflet',
+                            'Pilih gambar dari galeri HP atau penyimpanan file',
                             style: TextStyle(
                               fontSize: 11,
                               color: AppColors.textMuted,
@@ -1141,7 +1161,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                               ),
                             ),
                             Text(
-                              'Prioritas Rekomendasi (SPK SAW)',
+                              'Prioritas Rekomendasi',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textMuted,

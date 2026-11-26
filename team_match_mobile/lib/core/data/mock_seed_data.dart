@@ -4,7 +4,7 @@ import '../../features/chat/domain/models/message.dart';
 import '../../features/profile/domain/models/student_profile.dart';
 import '../../features/projects/domain/models/join_request.dart';
 import '../../features/projects/domain/models/project.dart';
-import '../../features/settings/domain/models/notification_mock.dart';
+import '../../app/models/notification_mock.dart';
 
 class MockSeedData {
   MockSeedData._();

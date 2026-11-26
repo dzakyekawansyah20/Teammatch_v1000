@@ -1,3 +1,5 @@
+import '../../../profile/domain/models/student_profile.dart';
+
 class Recommendation {
   final String candidateId;
   final String projectId;
@@ -8,6 +10,8 @@ class Recommendation {
   final double totalScore; // Skor akhir preferensi (V_i)
   final String explanation; // Ringkasan penjelasan rekomendasi
   final DateTime generatedAt;
+  final StudentProfile? candidateProfile;
+  final String? candidateAvailability;
 
   const Recommendation({
     required this.candidateId,
@@ -18,6 +22,8 @@ class Recommendation {
     required this.totalScore,
     required this.explanation,
     required this.generatedAt,
+    this.candidateProfile,
+    this.candidateAvailability,
   });
 
   Map<String, dynamic> toJson() {
@@ -30,6 +36,8 @@ class Recommendation {
       'total_score': totalScore,
       'explanation': explanation,
       'generated_at': generatedAt.toIso8601String(),
+      if (candidateAvailability != null) 'availability': candidateAvailability,
+      if (candidateProfile != null) 'candidate_profile': candidateProfile!.toJson(),
     };
   }
 
@@ -55,6 +63,23 @@ class Recommendation {
         ? (DateTime.tryParse(dtStr) ?? DateTime.now())
         : DateTime.now();
 
+    final rawAvail = (json['availability'] ??
+            json['ketersediaan'] ??
+            json['candidate_availability'])
+        ?.toString();
+
+    StudentProfile? candProfile;
+    if (json['candidate_profile'] is Map<String, dynamic>) {
+      candProfile = StudentProfile.fromJson(
+        json['candidate_profile'] as Map<String, dynamic>,
+      );
+    } else if (json['name'] != null ||
+        json['full_name'] != null ||
+        json['nama'] != null ||
+        json['skills'] != null) {
+      candProfile = StudentProfile.fromApiJson(json);
+    }
+
     return Recommendation(
       candidateId: json['candidate_id']?.toString() ?? '',
       projectId: json['project_id']?.toString() ?? '',
@@ -64,6 +89,8 @@ class Recommendation {
       totalScore: total,
       explanation: json['explanation'] as String? ?? 'Rekomendasi SPK SAW',
       generatedAt: genAt,
+      candidateProfile: candProfile,
+      candidateAvailability: rawAvail,
     );
   }
 }

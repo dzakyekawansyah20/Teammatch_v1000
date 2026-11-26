@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:team_match_mobile/app/app.dart';
+import 'package:team_match_mobile/app/router.dart';
+import 'package:team_match_mobile/features/auth/data/repositories/mock_auth_repository.dart';
 import 'package:team_match_mobile/features/discovery/presentation/screens/discovery_screen.dart';
+import 'package:team_match_mobile/features/profile/data/repositories/mock_profile_repository.dart';
+import 'package:team_match_mobile/features/recommendations/data/repositories/mock_recommendation_repository.dart';
 
 void main() {
   group('Home SAW Project Recommendation Tests', () {
@@ -11,7 +15,14 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(400, 950));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        await tester.pumpWidget(const TeamMatchApp());
+        await tester.pumpWidget(
+          TeamMatchApp(
+            authRepository: MockAuthRepository(),
+            profileRepository: MockProfileRepository(),
+            recommendationRepository: MockRecommendationRepository(),
+            initialRoute: AppRoutes.mainShell,
+          ),
+        );
         await tester.pumpAndSettle();
 
         // 1. Verifikasi Header Rekomendasi Proyek

@@ -354,7 +354,7 @@ class _SubmitPortfolioBottomSheetState
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Sertifikat berformat PDF akan disimpan ke server profil mahasiswa untuk melengkapi portofolio dan mendukung skor rekomendasi tim SPK SAW.',
+                            'Sertifikat berformat PDF akan disimpan ke server profil mahasiswa untuk melengkapi portofolio dan mendukung skor rekomendasi tim.',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF1E40AF),

@@ -27,6 +27,10 @@ class ProyekController extends Controller
             'preset_rekomendasi' => 'nullable|string',
             'preset' => 'nullable|string',
             'criteria_weights' => 'nullable',
+            'poster_url' => 'nullable',
+            'poster' => 'nullable',
+            'pamflet' => 'nullable',
+            'file' => 'nullable',
         ]);
 
         if ($validator->fails()) {
@@ -37,11 +41,15 @@ class ProyekController extends Controller
             ], 422);
         }
 
-        $rawProdi = $request->input('jurusan') ?? $request->input('prodi') ?? $request->input('program_studi') ?? $request->input('target_programs');
+        $rawProdi = $request->input('target_programs') ?? $request->input('jurusan') ?? $request->input('prodi') ?? $request->input('program_studi');
         if (is_array($rawProdi)) {
-            $rawProdi = !empty($rawProdi) ? $rawProdi[0] : null;
+            $cleaned = array_values(array_unique(array_filter(array_map(fn($v) => strtoupper(trim((string) $v)), $rawProdi))));
+            $selectedProdi = !empty($cleaned) ? implode(', ', $cleaned) : null;
+        } elseif (is_string($rawProdi)) {
+            $selectedProdi = strtoupper(trim($rawProdi));
+        } else {
+            $selectedProdi = null;
         }
-        $selectedProdi = !empty($rawProdi) ? strtoupper(trim((string) $rawProdi)) : null;
 
         $insertData = [
             'pembuat_id' => $request->pembuat_id,
@@ -67,6 +75,19 @@ class ProyekController extends Controller
         };
         if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'preset_rekomendasi')) {
             $insertData['preset_rekomendasi'] = $presetNorm;
+        }
+
+        // Handle Poster File Upload / Poster URL
+        $posterFile = $request->file('poster') ?? $request->file('pamflet') ?? $request->file('file');
+        if ($posterFile && $posterFile->isValid()) {
+            $destination = public_path('uploads/project-posters');
+            \Illuminate\Support\Facades\File::ensureDirectoryExists($destination, 0755, true);
+            $ext = strtolower($posterFile->getClientOriginalExtension() ?: 'jpg');
+            $filename = 'poster_' . time() . '_' . \Illuminate\Support\Str::random(8) . '.' . $ext;
+            $posterFile->move($destination, $filename);
+            $insertData['poster_url'] = 'uploads/project-posters/' . $filename;
+        } elseif ($request->filled('poster_url')) {
+            $insertData['poster_url'] = $request->input('poster_url');
         }
 
         $id = DB::table('proyek')->insertGetId($insertData, 'id');
@@ -140,16 +161,31 @@ class ProyekController extends Controller
                 'pr.bio as bio_pembuat',
                 'pr.keahlian as keahlian_pembuat',
                 'k.nama_kategori',
-                'p.jurusan as prodi_proyek'
+                'p.jurusan as prodi_proyek',
+                'p.poster_url'
             )
             ->first();
 
+        $host = request()?->getSchemeAndHttpHost() ?: url('/');
+        if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+            $host = 'http://127.0.0.1:8000';
+        }
+        $rawPoster = $proyek->poster_url ?? null;
+        $resolvedPoster = null;
+        if (!empty($rawPoster)) {
+            $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
+                ? $rawPoster
+                : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+        }
+
         $prodiValue = $proyek->prodi_proyek ?? $proyek->jurusan_pembuat ?? 'TRPL';
+        $targetProgs = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $prodiValue)))));
         $data = (array) $proyek;
         $data['jurusan'] = $prodiValue;
         $data['prodi'] = $prodiValue;
         $data['program_studi'] = $prodiValue;
-        $data['target_programs'] = [$prodiValue];
+        $data['target_programs'] = !empty($targetProgs) ? $targetProgs : [$prodiValue];
+        $data['poster_url'] = $resolvedPoster;
         $data['member_slots'] = $memberSlots;
         $data['filled_slots'] = 0;
         $data['remaining_slots'] = $memberSlots;

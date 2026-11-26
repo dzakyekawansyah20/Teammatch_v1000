@@ -988,7 +988,7 @@ export const ProjectFormModal: React.FC = () => {
                     <Sliders size={18} color="var(--color-primary)" />
                   </div>
                   <span style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--color-text-primary)' }}>
-                    Prioritas Rekomendasi (SPK SAW)
+                    Prioritas Rekomendasi
                   </span>
                 </div>
 

@@ -159,7 +159,12 @@ class SawCalculationService
         $candidateProgram = strtolower(trim((string) ($candidate->prodi ?? '')));
         $targetProgs = array_map(fn($p) => strtolower(trim((string) $p)), $project->target_programs ?? []);
         if (!empty($project->jurusan)) {
-            $targetProgs[] = strtolower(trim((string) $project->jurusan));
+            foreach (explode(',', (string) $project->jurusan) as $j) {
+                $trimmedJ = strtolower(trim($j));
+                if (!empty($trimmedJ)) {
+                    $targetProgs[] = $trimmedJ;
+                }
+            }
         }
         $targetProgs = array_unique(array_filter($targetProgs));
         if (empty($targetProgs) || in_array($candidateProgram, $targetProgs)) {
@@ -310,77 +315,81 @@ class SawCalculationService
 
     public static function computeRawProjectScores(Student $student, Project $project): array
     {
-        // 1. C1: Skill Match (Bobot 0.35, Benefit)
+        // C1: Skill Match (Bobot 0.35, Benefit)
+        // Mengukur kecocokan skill mahasiswa dengan skill yang dibutuhkan proyek
         $skillScore = 1.0;
         $reqSkills = $project->required_skills ?? [];
+        $studentSkillsLower = array_map(fn($s) => strtolower(trim((string) $s)), $student->skills ?? []);
+        $matchedSkills = [];
+
         if (!empty($reqSkills)) {
-            $studentSkillsLower = array_map(fn($s) => strtolower(trim($s)), $student->skills ?? []);
-            $matchedCount = 0;
             foreach ($reqSkills as $req) {
-                if (in_array(strtolower(trim($req)), $studentSkillsLower)) {
-                    $matchedCount++;
+                if (in_array(strtolower(trim((string) $req)), $studentSkillsLower, true)) {
+                    $matchedSkills[] = $req;
                 }
             }
-            $skillScore = count($reqSkills) > 0 ? $matchedCount / count($reqSkills) : 0.0;
+            $skillScore = count($reqSkills) > 0 ? count($matchedSkills) / count($reqSkills) : 0.0;
         }
 
-        // 2. C2: Interest Match (Bobot 0.25, Benefit)
-        $interestScore = 0.2;
-        $projectKeywords = array_merge(
-            [strtolower($project->category ?? '')],
-            explode(' ', strtolower($project->title ?? ''))
-        );
-        foreach ($student->interests ?? [] as $interest) {
-            $intLower = strtolower(trim($interest));
-            foreach ($projectKeywords as $kw) {
-                if (!empty($kw) && (str_contains($kw, $intLower) || str_contains($intLower, $kw))) {
-                    $interestScore += 0.4;
-                    break;
-                }
-            }
+        // C2: IPK (GPA) Match (Bobot 0.25, Benefit)
+        // Mengukur kecocokan IPK mahasiswa dengan preferensi/kriteria proyek
+        $studentGpa = (float) ($student->gpa ?? 3.50);
+        $minGpa = isset($project->min_gpa) && $project->min_gpa !== null ? (float) $project->min_gpa : null;
+        if ($minGpa !== null && $minGpa > 0) {
+            $gpaScore = $studentGpa >= $minGpa ? 1.0 : max(0.0, min(1.0, $studentGpa / $minGpa));
+        } else {
+            $gpaScore = min(1.0, max(0.0, $studentGpa / 4.0));
         }
-        $interestScore = min(1.0, $interestScore);
 
-        // 3. C3: Study Program Match (Bobot 0.20, Benefit)
+        // C3: Study Program Match (Bobot 0.20, Benefit)
+        // Mengukur kesesuaian prodi (TRPL, TRI, TRE, MI) dengan target proyek
         $programScore = 0.3;
-        $studentProg = strtolower(trim($student->prodi ?? ''));
-        $targetProgs = array_map(fn($p) => strtolower(trim($p)), $project->target_programs ?? []);
-        if (empty($targetProgs) || in_array($studentProg, $targetProgs)) {
+        $studentProg = strtoupper(trim((string) ($student->prodi ?? '')));
+        $targetProgs = array_map(fn($p) => strtoupper(trim((string) $p)), $project->target_programs ?? []);
+        if (!empty($project->jurusan)) {
+            foreach (explode(',', (string) $project->jurusan) as $j) {
+                $trimmedJ = strtoupper(trim($j));
+                if (!empty($trimmedJ)) {
+                    $targetProgs[] = $trimmedJ;
+                }
+            }
+        }
+        if (!empty($project->prodi)) {
+            foreach (explode(',', (string) $project->prodi) as $p) {
+                $trimmedP = strtoupper(trim($p));
+                if (!empty($trimmedP)) {
+                    $targetProgs[] = $trimmedP;
+                }
+            }
+        }
+        $targetProgs = array_unique(array_filter($targetProgs));
+
+        if (empty($targetProgs) || in_array($studentProg, $targetProgs, true)) {
             $programScore = 1.0;
         }
 
-        // 4. C4: Slot Availability (Bobot 0.10, Benefit)
-        $slotScore = 0.5;
+        // C4: Slot Anggota / Availability (Bobot 0.20, Benefit)
+        // Mengukur ketersediaan kapasitas anggota proyek
         $memberSlots = (int) $project->member_slots;
         $filledSlots = (int) $project->filled_slots;
-        if ($memberSlots > 0) {
-            $remaining = max(0, $memberSlots - $filledSlots);
-            $slotScore = min(1.0, max(0.0, $remaining / $memberSlots));
-        }
+        $remainingSlots = max(0, $memberSlots - $filledSlots);
 
-        // 5. C5: Deadline Urgency (Bobot 0.10, Benefit)
-        $deadlineScore = 0.7;
-        if ($project->deadline) {
-            $days = ceil((strtotime($project->deadline) - time()) / 86400);
-            if ($days > 14) {
-                $deadlineScore = 1.0;
-            } elseif ($days >= 7) {
-                $deadlineScore = 0.8;
-            } elseif ($days >= 3) {
-                $deadlineScore = 0.5;
-            } elseif ($days >= 0) {
-                $deadlineScore = 0.3;
-            } else {
-                $deadlineScore = 0.1;
-            }
+        if ($memberSlots <= 0 || $remainingSlots <= 0 || $filledSlots >= $memberSlots) {
+            $slotScore = 0.0;
+        } else {
+            $slotScore = min(1.0, max(0.0, $remainingSlots / $memberSlots));
         }
 
         return [
+            'c1_skill_match' => $skillScore,
+            'c2_gpa' => $gpaScore,
+            'c3_study_program_match' => $programScore,
+            'c4_slot_availability' => $slotScore,
+            // Aliases untuk kompatibilitas ke belakang
             'project_skill_match' => $skillScore,
-            'project_interest_match' => $interestScore,
+            'gpa' => $gpaScore,
             'project_study_program_match' => $programScore,
             'project_slot_availability' => $slotScore,
-            'project_deadline_urgency' => $deadlineScore,
         ];
     }
 
@@ -391,33 +400,56 @@ class SawCalculationService
             return [];
         }
 
+        // 1. FILTER WAJIB: Hanya proyek yang slot anggotanya masih tersedia yang boleh dinilai SAW
+        $eligibleProjects = [];
+        foreach ($projectList as $p) {
+            $memberSlots = (int) $p->member_slots;
+            $filledSlots = (int) $p->filled_slots;
+            $remainingSlots = max(0, $memberSlots - $filledSlots);
+
+            // Proyek penuh (remaining <= 0 atau filled >= member_slots) WAJIB dikeluarkan
+            if ($memberSlots <= 0 || $remainingSlots <= 0 || $filledSlots >= $memberSlots) {
+                continue;
+            }
+            $eligibleProjects[] = $p;
+        }
+
+        if (empty($eligibleProjects)) {
+            return [];
+        }
+
+        // 2. Empat Kriteria SAW TeamMatch (Total Bobot Tepat 1.00 / 100%)
         $criteria = [
-            ['key' => 'project_skill_match', 'label' => 'Kecocokan Keahlian (Skill Match)', 'weight' => 0.35, 'type' => 'benefit'],
-            ['key' => 'project_interest_match', 'label' => 'Kecocokan Minat / Kategori', 'weight' => 0.25, 'type' => 'benefit'],
-            ['key' => 'project_study_program_match', 'label' => 'Kesesuaian Program Studi', 'weight' => 0.20, 'type' => 'benefit'],
-            ['key' => 'project_slot_availability', 'label' => 'Ketersediaan Kuota / Slot', 'weight' => 0.10, 'type' => 'benefit'],
-            ['key' => 'project_deadline_urgency', 'label' => 'Tenggat Waktu Pendaftaran', 'weight' => 0.10, 'type' => 'benefit'],
+            ['key' => 'c1_skill_match', 'label' => 'Skill', 'weight' => 0.35, 'type' => 'benefit'],
+            ['key' => 'c2_gpa', 'label' => 'IPK', 'weight' => 0.25, 'type' => 'benefit'],
+            ['key' => 'c3_study_program_match', 'label' => 'Program Studi', 'weight' => 0.20, 'type' => 'benefit'],
+            ['key' => 'c4_slot_availability', 'label' => 'Slot Anggota', 'weight' => 0.20, 'type' => 'benefit'],
         ];
 
+        // 3. Matriks Keputusan Mentah (X)
         $rawMatrix = [];
-        foreach ($projectList as $p) {
+        foreach ($eligibleProjects as $p) {
             $rawMatrix[$p->id] = self::computeRawProjectScores($student, $p);
         }
 
+        // 4. Nilai Maksimum per Kriteria untuk Normalisasi Benefit
         $maxPerCriterion = [];
         foreach ($criteria as $crit) {
             $maxVal = 0.0;
-            foreach ($projectList as $p) {
+            foreach ($eligibleProjects as $p) {
                 $val = $rawMatrix[$p->id][$crit['key']] ?? 0.0;
-                if ($val > $maxVal) $maxVal = $val;
+                if ($val > $maxVal) {
+                    $maxVal = $val;
+                }
             }
-            $maxPerCriterion[$crit['key']] = $maxVal == 0 ? 1.0 : $maxVal;
+            $maxPerCriterion[$crit['key']] = $maxVal > 0 ? $maxVal : 1.0;
         }
 
-        $studentSkillsLower = array_map(fn($s) => strtolower(trim($s)), $student->skills ?? []);
+        $studentSkillsLower = array_map(fn($s) => strtolower(trim((string) $s)), $student->skills ?? []);
         $results = [];
 
-        foreach ($projectList as $p) {
+        // 5. Normalisasi Matriks (R) dan Perhitungan Nilai Preferensi SAW (V_i = ∑ w_j * r_ij)
+        foreach ($eligibleProjects as $p) {
             $raw = $rawMatrix[$p->id];
             $normalized = [];
             $contributions = [];
@@ -436,21 +468,21 @@ class SawCalculationService
 
             $matchedSkills = [];
             foreach ($p->required_skills ?? [] as $req) {
-                if (in_array(strtolower(trim($req)), $studentSkillsLower)) {
+                if (in_array(strtolower(trim((string) $req)), $studentSkillsLower, true)) {
                     $matchedSkills[] = $req;
                 }
             }
 
-            $skillScore = $raw['project_skill_match'] ?? 0.0;
-            $programScore = $raw['project_study_program_match'] ?? 0.0;
-            $interestScore = $raw['project_interest_match'] ?? 0.0;
+            $skillScore = $raw['c1_skill_match'] ?? 0.0;
+            $gpaScore = $raw['c2_gpa'] ?? 0.0;
+            $programScore = $raw['c3_study_program_match'] ?? 0.0;
 
             if ($skillScore >= 0.8 && $programScore >= 0.9) {
                 $matchReason = 'Sangat Cocok: Keahlian dan program studi Anda selaras sempurna dengan proyek ini.';
             } elseif ($skillScore >= 0.6) {
                 $matchReason = 'Cocok: Anda menguasai keahlian utama yang dibutuhkan tim proyek ini.';
-            } elseif ($interestScore >= 0.6) {
-                $matchReason = 'Sesuai Minat: Topik proyek ini sangat relevan dengan ketertarikan Anda.';
+            } elseif ($gpaScore >= 0.85) {
+                $matchReason = 'Prestasi Akademik: IPK Anda sangat memenuhi kualifikasi proyek ini.';
             } elseif ($programScore >= 0.9) {
                 $matchReason = 'Relevan: Proyek ditargetkan khusus untuk mahasiswa program studi Anda.';
             } else {
@@ -474,7 +506,14 @@ class SawCalculationService
             ];
         }
 
-        usort($results, fn($a, $b) => $b['score'] <=> $a['score']);
+        // 6. Urutkan dari skor akhir tertinggi ke terendah (deterministik dengan tie-breaker id proyek)
+        usort($results, function ($a, $b) {
+            $cmp = $b['score'] <=> $a['score'];
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            return $b['project']->id <=> $a['project']->id;
+        });
 
         return $results;
     }

@@ -1,11 +1,28 @@
 import '../../../../core/network/api_service.dart';
 import '../../../profile/domain/models/student_profile.dart';
 import '../../../projects/domain/models/project.dart';
+import '../../domain/models/project_recommendation.dart';
 import '../../domain/models/recommendation.dart';
 import '../../domain/repositories/recommendation_repository.dart';
 import '../../domain/services/saw_engine.dart';
 
 class ApiRecommendationRepository implements RecommendationRepository {
+  @override
+  Future<List<ProjectRecommendation>> getProjectRecommendationsForStudent({
+    required String studentId,
+  }) async {
+    final cleanId = Uri.encodeComponent(studentId.trim());
+    final res = await ApiService.get('/recommendations/projects/$cleanId');
+    final List<dynamic> list = res['data'] ?? [];
+    return list
+        .map(
+          (item) => ProjectRecommendation.fromApiJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
+  }
+
   @override
   Future<List<Recommendation>> getRecommendationsForProject({
     required Project project,

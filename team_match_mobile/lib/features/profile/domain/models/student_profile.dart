@@ -120,7 +120,9 @@ class StudentProfile {
   }
 
   factory StudentProfile.fromApiJson(Map<String, dynamic> json) {
-    final id = json['id']?.toString() ?? '';
+    final id = json['id']?.toString() ??
+        json['candidate_id']?.toString() ??
+        '';
     final fullName = json['nama']?.toString() ??
         json['name']?.toString() ??
         json['full_name']?.toString() ??

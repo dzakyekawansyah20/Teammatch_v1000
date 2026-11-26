@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_smart_image.dart';
+import '../../../../core/widgets/availability_badge.dart';
 import '../../../../core/widgets/skill_chip.dart';
 import '../../../profile/domain/models/student_profile.dart';
 import '../../domain/models/recommendation.dart';
@@ -45,6 +46,7 @@ class RecommendationCard extends StatelessWidget {
         final activeCriteria = project != null
             ? SawEngine.getCriteriaForProject(project!)
             : SawEngine.defaultCriteria;
+        final isBusy = candidate.availability.trim().toLowerCase() == 'sibuk';
 
         return SafeArea(
           child: SingleChildScrollView(
@@ -69,7 +71,7 @@ class RecommendationCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Transparansi Skor SPK SAW',
+                        'Transparansi Skor Rekomendasi',
                         style: AppTypography.headingMedium,
                       ),
                     ),
@@ -257,16 +259,19 @@ class RecommendationCard extends StatelessWidget {
                     Expanded(
                       child: AppButton(
                         key: const Key('saw_breakdown_invite_button'),
-                        label: 'Ajukan Undangan',
-                        icon: Icons.person_add_alt_1_rounded,
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          showInviteCandidateModal(
-                            context,
-                            candidate: candidate,
-                            project: project,
-                          );
-                        },
+                        label: isBusy ? 'Tidak Menerima Ajakan' : 'Ajukan Undangan',
+                        icon: isBusy ? Icons.do_not_disturb_on_rounded : Icons.person_add_alt_1_rounded,
+                        variant: isBusy ? AppButtonVariant.outline : AppButtonVariant.primary,
+                        onPressed: isBusy
+                            ? null
+                            : () {
+                                Navigator.of(ctx).pop();
+                                showInviteCandidateModal(
+                                  context,
+                                  candidate: candidate,
+                                  project: project,
+                                );
+                              },
                       ),
                     ),
                   ],
@@ -359,7 +364,7 @@ class RecommendationCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
 
-                // Name & Study Program
+                // Name & Study Program & Status Ketersediaan
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,6 +381,8 @@ class RecommendationCard extends StatelessWidget {
                           color: AppColors.textMuted,
                         ),
                       ),
+                      const SizedBox(height: 5),
+                      AvailabilityBadge(availability: candidate.availability),
                     ],
                   ),
                 ),
@@ -561,6 +568,18 @@ class RecommendationCard extends StatelessWidget {
                     key: Key('btn_already_invited_${candidate.id}'),
                     label: 'Undangan Terkirim (Menunggu)',
                     icon: Icons.hourglass_top_rounded,
+                    variant: AppButtonVariant.outline,
+                    height: 40,
+                    onPressed: null,
+                  );
+                }
+
+                final isBusy = candidate.availability.trim().toLowerCase() == 'sibuk';
+                if (isBusy) {
+                  return AppButton(
+                    key: Key('btn_busy_candidate_${candidate.id}'),
+                    label: 'Tidak Menerima Ajakan',
+                    icon: Icons.do_not_disturb_on_rounded,
                     variant: AppButtonVariant.outline,
                     height: 40,
                     onPressed: null,
