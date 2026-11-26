@@ -101,32 +101,77 @@
                 >
                     Fokus Keahlian
                 </button>
+                <button
+                    type="button"
+                    wire:click="setSawPreset('Kustom')"
+                    class="btn btn-sm {{ in_array($sawWeightPreset, ['Kustom', 'kustom', 'Custom', 'custom']) ? 'btn-primary' : 'btn-outline' }}"
+                    style="font-size: 11px; font-weight: 700; border-radius: 999px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 5px;"
+                >
+                    <i data-lucide="sliders-horizontal" style="width: 12px; height: 12px;"></i>
+                    <span>Custom</span>
+                </button>
             </div>
         </div>
 
-        <!-- Notice Banner: Transparansi Rumus SPK SAW -->
-        <div
-            style="background-color: var(--color-primary-pale); border: 1px solid var(--color-primary-light); border-radius: 16px; padding: 16px 20px; margin-bottom: 24px; display: flex; gap: 14px;"
-        >
-            <div style="width: 36px; height: 36px; border-radius: 50%; background-color: #DBEAFE; color: var(--color-primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <i data-lucide="info" style="width: 18px; height: 18px;"></i>
-            </div>
-            <div>
-                <h4 style="font-size: 14px; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 4px;">
-                    Transparansi Metode SPK Simple Additive Weighting (SAW)
-                </h4>
-                <p style="font-size: 12.5px; color: var(--color-text-secondary); line-height: 1.5; margin-bottom: 8px;">
-                    Perhitungan dilakukan secara objektif melalui 2 tahap: <strong>(1) Normalisasi Matriks Keputusan Benefit</strong> (r<sub>ij</sub> = x<sub>ij</sub> / max(x<sub>j</sub>)) dan <strong>(2) Pembobotan Nilai Preferensi</strong> (V<sub>i</sub> = ∑ w<sub>j</sub> × r<sub>ij</sub>) pada 5 kriteria resmi: Skill, Program Studi, Ketersediaan Waktu, Portofolio, dan IPK.
-                </p>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; font-weight: 600;">
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Skill: {{ round(($customSawWeights['skill_match'] ?? 0.30) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Prodi: {{ round(($customSawWeights['study_program_match'] ?? 0.25) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Waktu: {{ round(($customSawWeights['availability'] ?? 0.15) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">Portofolio: {{ round(($customSawWeights['experience'] ?? 0.25) * 100) }}%</span>
-                    <span style="padding: 2px 8px; border-radius: 6px; background-color: #FFFFFF; color: var(--color-primary-dark); border: 1px solid #BFDBFE;">IPK: {{ round(($customSawWeights['gpa'] ?? 0.05) * 100) }}%</span>
+        @if(in_array($sawWeightPreset, ['Kustom', 'kustom', 'Custom', 'custom']))
+            @php
+                $sliderMeta = [
+                    'skill_match' => 'Skill (Kesesuaian Keahlian)',
+                    'study_program_match' => 'Program Studi',
+                    'availability' => 'Ketersediaan Waktu',
+                    'experience' => 'Portofolio',
+                    'gpa' => 'IPK',
+                ];
+                $totalCustomPct = (int) round(array_sum($customSawWeights ?: []) * 100);
+            @endphp
+            <div style="background: #FFFFFF; padding: 16px 18px; border-radius: 16px; border: 1.5px solid #BFDBFE; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
+                        <span style="font-size: 13px; font-weight: 800; color: var(--color-text-primary);">Atur Bobot Kriteria SAW (Custom Manual)</span>
+                    </div>
+                    <span style="padding: 4px 10px; font-size: 11px; font-weight: 800; border-radius: 999px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;">
+                        Total Bobot: {{ $totalCustomPct }}%
+                    </span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px;">
+                    @foreach($sliderMeta as $sKey => $sLabel)
+                        @php
+                            $sPct = (int) round(((float) ($customSawWeights[$sKey] ?? 0.0)) * 100);
+                            $isLocked = in_array($sKey, $lockedSawWeights ?? [], true);
+                        @endphp
+                        <div style="background: {{ $isLocked ? '#FFFBEB' : '#F8FAFC' }}; padding: 10px 12px; border-radius: 10px; border: 1px solid {{ $isLocked ? '#FCD34D' : '#E2E8F0' }};">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px;">
+                                <span style="font-size: 12px; font-weight: 700; color: #334155;">{{ $sLabel }}</span>
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <button
+                                        type="button"
+                                        wire:click="toggleSawWeightLock('{{ $sKey }}')"
+                                        title="{{ $isLocked ? 'Buka kunci bobot' : 'Kunci bobot agar tidak ikut berubah' }}"
+                                        style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; cursor: pointer; border: 1px solid {{ $isLocked ? '#F59E0B' : '#CBD5E1' }}; background: {{ $isLocked ? '#FEF3C7' : '#FFFFFF' }}; color: {{ $isLocked ? '#B45309' : '#64748B' }};"
+                                    >
+                                        <i data-lucide="{{ $isLocked ? 'lock' : 'unlock' }}" style="width: 11px; height: 11px;"></i>
+                                        <span>{{ $isLocked ? 'Terkunci' : 'Kunci' }}</span>
+                                    </button>
+                                    <span class="saw-pct-val" style="font-size: 12px; font-weight: 800; color: {{ $isLocked ? '#B45309' : 'var(--color-primary)' }}; background: {{ $isLocked ? '#FEF3C7' : '#EFF6FF' }}; padding: 2px 8px; border-radius: 6px;">{{ $sPct }}%</span>
+                                </div>
+                            </div>
+                            <input
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                value="{{ $sPct }}"
+                                @if($isLocked) disabled @endif
+                                oninput="this.previousElementSibling.querySelector('.saw-pct-val').textContent = this.value + '%'"
+                                wire:change="updateCustomSawWeight('{{ $sKey }}', $event.target.value)"
+                                style="width: 100%; accent-color: {{ $isLocked ? '#D97706' : '#2563EB' }}; cursor: {{ $isLocked ? 'not-allowed' : 'pointer' }}; opacity: {{ $isLocked ? '0.65' : '1' }};"
+                            />
+                        </div>
+                    @endforeach
                 </div>
             </div>
-        </div>
+        @endif
 
         <!-- Recommendations Feed -->
         @if(empty($recommendations))

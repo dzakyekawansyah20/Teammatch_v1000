@@ -10,7 +10,6 @@ import {
   Sparkles,
   ChevronRight,
   RefreshCw,
-  Sliders,
   Trophy,
   Download,
   ArrowUpRight,
@@ -431,29 +430,6 @@ export const DashboardView: React.FC = () => {
             <RefreshCw size={17} color="var(--color-primary)" />
             <span style={{ fontSize: '13px', fontWeight: 700, color: '#1E3A8A' }}>
               Sinkron SIAKAD
-            </span>
-          </div>
-
-          {/* Pill 3: Konfigurasi SAW */}
-          <div
-            onClick={() => setActiveTab('saw')}
-            style={{
-              padding: '9px 20px',
-              backgroundColor: '#FFFFFF',
-              border: '1.5px solid #BFDBFE',
-              borderRadius: '9999px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.05)',
-              transition: 'all 0.18s ease',
-            }}
-            className="tm-card-interactive"
-          >
-            <Sliders size={17} color="var(--color-primary)" />
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#1E3A8A' }}>
-              Konfigurasi SPK SAW
             </span>
           </div>
 

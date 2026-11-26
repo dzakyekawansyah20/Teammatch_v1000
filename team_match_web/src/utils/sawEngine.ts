@@ -93,19 +93,51 @@ export function computeRawScores(candidate: StudentProfile, project: Project): R
       availabilityScore = 0.5;
   }
 
-  // 5. C5: Experience & Portfolio (Dengan Integrasi Validasi Dosen)
-  let verificationBonus = 0.0;
-  if (candidate.portfolioVerificationStatus === 'verified') {
-    verificationBonus = 0.35;
-  } else if (candidate.portfolioVerificationStatus === 'pending') {
-    verificationBonus = 0.15;
+  // 5. C5: Experience & Portfolio (Aturan: Belum di-ACC tetap dapat nilai SAW, terkena hapus / revisi langsung 0.0)
+  const items = candidate.portfolioItems || [];
+  const statusNorm = (candidate.portfolioVerificationStatus || '').toLowerCase().trim();
+
+  const hasRevision =
+    statusNorm === 'revision' ||
+    statusNorm === 'revisi' ||
+    statusNorm === 'ditolak' ||
+    items.some((it) => {
+      const st = (it.verificationStatus || '').toLowerCase().trim();
+      return st === 'revision' || st === 'revisi' || st === 'ditolak';
+    });
+
+  const hasVerified =
+    !hasRevision &&
+    (statusNorm === 'verified' ||
+      statusNorm === 'terverifikasi' ||
+      statusNorm === 'disetujui' ||
+      items.some((it) => {
+        const st = (it.verificationStatus || '').toLowerCase().trim();
+        return st === 'verified' || st === 'terverifikasi' || st === 'disetujui';
+      }));
+
+  const hasPending =
+    !hasRevision &&
+    (statusNorm === 'pending' ||
+      statusNorm === 'menunggu' ||
+      statusNorm === 'belum diverifikasi' ||
+      items.some((it) => {
+        const st = (it.verificationStatus || '').toLowerCase().trim();
+        return st === 'pending' || st === 'menunggu' || st === 'belum diverifikasi';
+      }));
+
+  let experienceScore = 0.0;
+  if (items.length === 0 && (!candidate.portfolioLinks || candidate.portfolioLinks.length === 0)) {
+    experienceScore = 0.0; // Terkena hapus / kosong -> langsung tidak ada nilai SAW
+  } else if (hasRevision) {
+    experienceScore = 0.0; // Terkena revisi -> langsung tidak ada nilai SAW
+  } else if (hasVerified) {
+    experienceScore = 1.0; // Di-ACC oleh admin -> nilai penuh 1.00
+  } else if (hasPending || items.length > 0 || (candidate.portfolioLinks && candidate.portfolioLinks.length > 0)) {
+    experienceScore = 0.25; // Belum di-ACC oleh admin -> tetap mendapatkan nilai SAW (0.25)
+  } else {
+    experienceScore = 0.0;
   }
-  const projectExp = (candidate.projectCount || 0) * 0.2;
-  const portfolioExp =
-    ((candidate.portfolioLinks ? candidate.portfolioLinks.length : 0) +
-      (candidate.portfolioItems ? candidate.portfolioItems.length : 0)) *
-    0.1;
-  const experienceScore = Math.min(1.0, 0.2 + projectExp + portfolioExp + verificationBonus);
 
   // 6. C6: GPA
   const gpaScore = Math.min(1.0, Math.max(0.0, (candidate.gpa || 0) / 4.0));

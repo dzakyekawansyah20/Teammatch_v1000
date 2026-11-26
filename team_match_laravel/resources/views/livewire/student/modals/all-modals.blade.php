@@ -394,7 +394,10 @@
                         </span>
                     </div>
 
-                    <!-- Dropdown & 4 Pilihan Kartu Preset -->
+                    <!-- Dropdown & Pilihan Kartu Preset -->
+                    @php
+                        $isCustomForm = in_array(strtolower(trim($formPreset)), ['custom', 'kustom'], true);
+                    @endphp
                     <div style="margin-bottom: 12px;">
                         <label style="font-size: 11.5px; font-weight: 700; color: #475569; display: block; margin-bottom: 6px;">
                             Pilihan Preset Rekomendasi:
@@ -403,12 +406,13 @@
                             @foreach(\App\Services\SawCalculationService::PRESETS as $presetName => $presetInfo)
                                 <option value="{{ $presetName }}">{{ $presetName }} — {{ $presetInfo['desc'] }}</option>
                             @endforeach
+                            <option value="Custom">Custom — Atur bobot 5 kriteria SPK SAW secara manual.</option>
                         </select>
 
                         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
                             @foreach(\App\Services\SawCalculationService::PRESETS as $presetName => $presetInfo)
                                 @php
-                                    $isSelected = (\App\Services\SawCalculationService::normalizePresetName($formPreset) === $presetName);
+                                    $isSelected = !$isCustomForm && (\App\Services\SawCalculationService::normalizePresetName($formPreset) === $presetName);
                                 @endphp
                                 <div
                                     wire:click="$set('formPreset', '{{ $presetName }}')"
@@ -428,29 +432,96 @@
                                 </div>
                             @endforeach
                         </div>
+
+                        <!-- Kartu Preset Custom -->
+                        <div
+                            wire:click="$set('formPreset', 'Custom')"
+                            style="margin-top: 8px; padding: 10px 12px; border-radius: 8px; cursor: pointer; transition: all 0.2s ease; border: 2px solid {{ $isCustomForm ? '#2563EB' : '#E2E8F0' }}; background: {{ $isCustomForm ? '#EFF6FF' : '#FFFFFF' }};"
+                        >
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px;">
+                                <span style="font-size: 12px; font-weight: 800; color: {{ $isCustomForm ? '#1D4ED8' : '#1E293B' }}; display: inline-flex; align-items: center; gap: 5px;">
+                                    <i data-lucide="sliders-horizontal" style="width: 13px; height: 13px;"></i>
+                                    Custom (Atur Manual)
+                                </span>
+                                @if($isCustomForm)
+                                    <span style="font-size: 9.5px; font-weight: 800; color: #FFFFFF; background: #2563EB; padding: 1px 6px; border-radius: 4px;">Aktif</span>
+                                @endif
+                            </div>
+                            <p style="font-size: 10.5px; color: #64748B; margin: 0; line-height: 1.35;">
+                                Atur bobot 5 kriteria SPK SAW secara manual dengan slider.
+                            </p>
+                        </div>
                     </div>
 
                     <!-- Rincian 5 Kriteria Bobot -->
                     @php
                         $presetDetails = \App\Services\SawCalculationService::getPresetDetails($formPreset);
+                        $formCritLabels = [
+                            'skill_match' => 'Skill',
+                            'study_program_match' => 'Program Studi',
+                            'availability' => 'Ketersediaan Waktu',
+                            'experience' => 'Portofolio',
+                            'gpa' => 'IPK',
+                        ];
+                        $totalFormPct = (int) round(array_sum($formCriteriaWeights ?: []) * 100);
                     @endphp
                     <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                             <span style="font-size: 11px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.5px;">
-                                Rincian 5 Kriteria Bobot ({{ $presetDetails['name'] }}):
+                                Rincian 5 Kriteria Bobot ({{ $isCustomForm ? 'CUSTOM' : $presetDetails['name'] }}):
                             </span>
                             <span style="font-size: 11px; font-weight: 800; color: #047857;">
-                                Total Bobot — 100%
+                                Total Bobot — {{ $isCustomForm ? $totalFormPct : 100 }}%
                             </span>
                         </div>
-                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center;">
-                            @foreach($presetDetails['percentages'] as $criterionName => $weightPct)
-                                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 2px;">
-                                    <div style="font-size: 14px; font-weight: 900; color: #1E293B;">{{ $weightPct }}%</div>
-                                    <div style="font-size: 10px; font-weight: 600; color: #64748B; margin-top: 2px;">{{ $criterionName }}</div>
-                                </div>
-                            @endforeach
-                        </div>
+
+                        @if($isCustomForm)
+                            <div style="display: flex; flex-direction: column; gap: 10px;">
+                                @foreach($formCritLabels as $fKey => $fLabel)
+                                    @php
+                                        $fPct = (int) round(((float) ($formCriteriaWeights[$fKey] ?? 0.0)) * 100);
+                                        $isLocked = in_array($fKey, $lockedFormWeights ?? [], true);
+                                    @endphp
+                                    <div style="background: {{ $isLocked ? '#FFFBEB' : '#F8FAFC' }}; padding: 8px 12px; border-radius: 8px; border: 1px solid {{ $isLocked ? '#FCD34D' : '#E2E8F0' }};">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px;">
+                                            <span style="font-size: 12px; font-weight: 700; color: #334155;">{{ $fLabel }}</span>
+                                            <div style="display: flex; align-items: center; gap: 6px;">
+                                                <button
+                                                    type="button"
+                                                    wire:click="toggleFormWeightLock('{{ $fKey }}')"
+                                                    title="{{ $isLocked ? 'Buka kunci bobot' : 'Kunci bobot agar tidak ikut berubah' }}"
+                                                    style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid {{ $isLocked ? '#F59E0B' : '#CBD5E1' }}; background: {{ $isLocked ? '#FEF3C7' : '#FFFFFF' }}; color: {{ $isLocked ? '#B45309' : '#64748B' }};"
+                                                >
+                                                    <i data-lucide="{{ $isLocked ? 'lock' : 'unlock' }}" style="width: 11px; height: 11px;"></i>
+                                                    <span>{{ $isLocked ? 'Terkunci' : 'Kunci' }}</span>
+                                                </button>
+                                                <span class="form-saw-pct" style="font-size: 12px; font-weight: 800; color: {{ $isLocked ? '#B45309' : '#2563EB' }}; background: {{ $isLocked ? '#FEF3C7' : '#EFF6FF' }}; padding: 1px 8px; border-radius: 6px;">{{ $fPct }}%</span>
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            step="5"
+                                            value="{{ $fPct }}"
+                                            @if($isLocked) disabled @endif
+                                            oninput="this.previousElementSibling.querySelector('.form-saw-pct').textContent = this.value + '%'"
+                                            wire:change="updateFormCustomWeight('{{ $fKey }}', $event.target.value)"
+                                            style="width: 100%; accent-color: {{ $isLocked ? '#D97706' : '#2563EB' }}; cursor: {{ $isLocked ? 'not-allowed' : 'pointer' }}; opacity: {{ $isLocked ? '0.65' : '1' }};"
+                                        />
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center;">
+                                @foreach($presetDetails['percentages'] as $criterionName => $weightPct)
+                                    <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 2px;">
+                                        <div style="font-size: 14px; font-weight: 900; color: #1E293B;">{{ $weightPct }}%</div>
+                                        <div style="font-size: 10px; font-weight: 600; color: #64748B; margin-top: 2px;">{{ $criterionName }}</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 </div>
 

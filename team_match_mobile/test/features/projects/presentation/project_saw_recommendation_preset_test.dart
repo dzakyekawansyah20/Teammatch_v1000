@@ -209,57 +209,53 @@ void main() {
 
       // Verify title & total 100%
       expect(find.text('Pengaturan Rekomendasi Anggota'), findsOneWidget);
-      expect(find.text('Total: 100%'), findsOneWidget);
+      expect(find.text('Total Bobot: 100%'), findsOneWidget);
+      expect(find.text('Total Bobot — 100%'), findsOneWidget);
 
-      // Verify 4 preset chips exist
+      // Verify 4 preset cards exist
       expect(find.byKey(const Key('preset_chip_Standar Berimbang')), findsOneWidget);
       expect(find.byKey(const Key('preset_chip_Fokus Akademik')), findsOneWidget);
       expect(find.byKey(const Key('preset_chip_Fokus Portofolio')), findsOneWidget);
       expect(find.byKey(const Key('preset_chip_Fokus Keahlian')), findsOneWidget);
 
-      // Default is Standar Berimbang (Skill 30%, IPK 5%, Program Studi 25%, Waktu 15%, Portofolio 25%)
-      expect(find.text('Skill — 30%'), findsOneWidget);
-      expect(find.text('IPK — 5%'), findsOneWidget);
-      expect(find.text('Program Studi — 25%'), findsOneWidget);
-      expect(find.text('Ketersediaan Waktu — 15%'), findsOneWidget);
-      expect(find.text('Portofolio — 25%'), findsOneWidget);
+      // Default is Standar Berimbang (Skill 30%, Prodi 25%, Waktu 15%, Portofolio 25%, IPK 5%)
+      expect(find.text('RINCIAN 5 KRITERIA BOBOT (STANDAR BERIMBANG):'), findsOneWidget);
+      expect(find.text('30%'), findsOneWidget);
+      expect(find.text('25%'), findsNWidgets(2));
+      expect(find.text('15%'), findsOneWidget);
+      expect(find.text('5%'), findsOneWidget);
       expect(find.text('Minat'), findsNothing);
 
       // Tap 'Fokus Akademik'
       await tester.tap(find.byKey(const Key('preset_chip_Fokus Akademik')));
       await tester.pumpAndSettle();
 
-      // Verify Fokus Akademik weights: Skill 20%, IPK 20%, Prodi 35%, Waktu 10%, Portofolio 15%
-      expect(find.text('Total: 100%'), findsOneWidget);
-      expect(find.text('Skill — 20%'), findsOneWidget);
-      expect(find.text('IPK — 20%'), findsOneWidget);
-      expect(find.text('Program Studi — 35%'), findsOneWidget);
-      expect(find.text('Ketersediaan Waktu — 10%'), findsOneWidget);
-      expect(find.text('Portofolio — 15%'), findsOneWidget);
+      // Verify Fokus Akademik weights: Skill 20%, Prodi 35%, Waktu 10%, Portofolio 15%, IPK 20%
+      expect(find.text('RINCIAN 5 KRITERIA BOBOT (FOKUS AKADEMIK):'), findsOneWidget);
+      expect(find.text('20%'), findsNWidgets(2));
+      expect(find.text('35%'), findsOneWidget);
+      expect(find.text('10%'), findsOneWidget);
+      expect(find.text('15%'), findsOneWidget);
 
       // Tap 'Fokus Portofolio'
       await tester.tap(find.byKey(const Key('preset_chip_Fokus Portofolio')));
       await tester.pumpAndSettle();
 
-      // Verify Fokus Portofolio weights: Skill 20%, IPK 10%, Prodi 10%, Waktu 10%, Portofolio 50%
-      expect(find.text('Total: 100%'), findsOneWidget);
-      expect(find.text('Skill — 20%'), findsOneWidget);
-      expect(find.text('IPK — 10%'), findsOneWidget);
-      expect(find.text('Program Studi — 10%'), findsOneWidget);
-      expect(find.text('Ketersediaan Waktu — 10%'), findsOneWidget);
-      expect(find.text('Portofolio — 50%'), findsOneWidget);
+      // Verify Fokus Portofolio weights: Skill 20%, Prodi 10%, Waktu 10%, Portofolio 50%, IPK 10%
+      expect(find.text('RINCIAN 5 KRITERIA BOBOT (FOKUS PORTOFOLIO):'), findsOneWidget);
+      expect(find.text('20%'), findsOneWidget);
+      expect(find.text('10%'), findsNWidgets(3));
+      expect(find.text('50%'), findsOneWidget);
 
       // Tap 'Fokus Keahlian'
       await tester.tap(find.byKey(const Key('preset_chip_Fokus Keahlian')));
       await tester.pumpAndSettle();
 
-      // Verify Fokus Keahlian weights: Skill 50%, IPK 5%, Prodi 15%, Waktu 15%, Portofolio 15%
-      expect(find.text('Total: 100%'), findsOneWidget);
-      expect(find.text('Skill — 50%'), findsOneWidget);
-      expect(find.text('IPK — 5%'), findsOneWidget);
-      expect(find.text('Program Studi — 15%'), findsOneWidget);
-      expect(find.text('Ketersediaan Waktu — 15%'), findsOneWidget);
-      expect(find.text('Portofolio — 15%'), findsOneWidget);
+      // Verify Fokus Keahlian weights: Skill 50%, Prodi 15%, Waktu 15%, Portofolio 15%, IPK 5%
+      expect(find.text('RINCIAN 5 KRITERIA BOBOT (FOKUS KEAHLIAN):'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('15%'), findsNWidgets(3));
+      expect(find.text('5%'), findsOneWidget);
     });
 
     testWidgets('5. ProjectFormScreen reloads saved preset when editing an existing project', (
@@ -298,14 +294,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify preset 'Fokus Portofolio' is loaded and active
-      final ChoiceChip portoChip = tester.widget(
-        find.byKey(const Key('preset_chip_Fokus Portofolio')),
-      );
-      expect(portoChip.selected, isTrue);
-
-      expect(find.text('Portofolio — 50%'), findsOneWidget);
-      expect(find.text('Skill — 20%'), findsOneWidget);
-      expect(find.text('Total: 100%'), findsOneWidget);
+      expect(find.text('RINCIAN 5 KRITERIA BOBOT (FOKUS PORTOFOLIO):'), findsOneWidget);
+      expect(find.text('Aktif'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('20%'), findsOneWidget);
+      expect(find.text('Total Bobot: 100%'), findsOneWidget);
     });
   });
 }

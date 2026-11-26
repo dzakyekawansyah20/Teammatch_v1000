@@ -13,7 +13,7 @@ return new class extends Migration
     {
         if (Schema::hasTable('proyek') && !Schema::hasColumn('proyek', 'preset_rekomendasi')) {
             Schema::table('proyek', function (Blueprint $table) {
-                $table->string('preset_rekomendasi', 50)->default('standar')->nullable();
+                $table->string('preset_rekomendasi', 50)->default('Standar Berimbang')->nullable();
             });
         }
     }

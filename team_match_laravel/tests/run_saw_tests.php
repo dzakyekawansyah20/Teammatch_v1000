@@ -102,58 +102,46 @@ $it("2. Normalisasi nama preset dan alias berjalan tepat", function () {
     expectEqual(SawCalculationService::normalizePresetName('unknown'), 'Standar Berimbang');
 });
 
-// 3. Test Penilaian Portofolio (0, 25, 100)
-$it("3. Aturan penilaian status portofolio (25 menunggu, 100 terverifikasi, 0 revisi/kosong)", function () {
+// 3. Test Aturan Tangga Portofolio (0->0, 1-2->0.60, 3-4->0.80, 5+->1.00)
+$it("3. Aturan penilaian tangga portofolio (0->0, 1-2->0.60, 3-4->0.80, 5+->1.00, negatif/null->0)", function () {
+    expectEqual(SawCalculationService::portfolioScore(null), 0.0, "null -> 0");
+    expectEqual(SawCalculationService::portfolioScore(-5), 0.0, "-5 -> 0");
+    expectEqual(SawCalculationService::portfolioScore(-1), 0.0, "-1 -> 0");
+    expectEqual(SawCalculationService::portfolioScore(0), 0.0, "0 -> 0");
+    expectEqual(SawCalculationService::portfolioScore(1), 0.60, "1 -> 0.60");
+    expectEqual(SawCalculationService::portfolioScore(2), 0.60, "2 -> 0.60");
+    expectEqual(SawCalculationService::portfolioScore(3), 0.80, "3 -> 0.80");
+    expectEqual(SawCalculationService::portfolioScore(4), 0.80, "4 -> 0.80");
+    expectEqual(SawCalculationService::portfolioScore(5), 1.00, "5 -> 1.00");
+    expectEqual(SawCalculationService::portfolioScore(6), 1.00, "6 -> 1.00");
+    expectEqual(SawCalculationService::portfolioScore(10), 1.00, "10 -> 1.00");
+
     $project = new Project([
         'nama_proyek' => 'Uji Portofolio',
         'jurusan' => 'TRPL',
     ]);
 
-    // A. Terverifikasi -> skor 1.0 (100)
-    $candVerified = new Student(['jurusan' => 'TRPL', 'nim' => 'VERIF01']);
-    $candVerified->setRelation('profile', new Profile([
-        'portofolio' => json_encode([
-            ['title' => 'Web App', 'verification_status' => 'terverifikasi']
-        ]),
-        'ipk' => 3.50,
-        'ketersediaan' => 'Tersedia',
-    ]));
-    $rawVerified = SawCalculationService::computeRawScores($candVerified, $project);
-    expectEqual($rawVerified['experience'], 1.0, "Portofolio terverifikasi harus bernilai 1.0 (100)");
+    $makeStudent = function (string $nim, ?array $items) {
+        $stu = new Student(['jurusan' => 'TRPL', 'nim' => $nim]);
+        $stu->setRelation('profile', new Profile([
+            'portofolio' => $items === null ? null : json_encode($items),
+            'ipk' => 3.50,
+            'ketersediaan' => 'Tersedia',
+        ]));
+        return $stu;
+    };
 
-    // B. Menunggu verifikasi / belum diverifikasi -> skor 0.25 (25)
-    $candPending = new Student(['jurusan' => 'TRPL', 'nim' => 'PEND01']);
-    $candPending->setRelation('profile', new Profile([
-        'portofolio' => json_encode([
-            ['title' => 'Desain UI', 'verification_status' => 'menunggu']
-        ]),
-        'ipk' => 3.50,
-        'ketersediaan' => 'Tersedia',
-    ]));
-    $rawPending = SawCalculationService::computeRawScores($candPending, $project);
-    expectEqual($rawPending['experience'], 0.25, "Portofolio menunggu verifikasi harus bernilai 0.25 (25)");
+    $itemsOf = fn (int $n) => array_map(
+        fn ($i) => ['title' => "Porto $i", 'verification_status' => $i % 2 === 0 ? 'terverifikasi' : 'menunggu'],
+        range(1, $n)
+    );
 
-    // C. Direvisi -> skor 0.0 (0)
-    $candRevision = new Student(['jurusan' => 'TRPL', 'nim' => 'REV01']);
-    $candRevision->setRelation('profile', new Profile([
-        'portofolio' => json_encode([
-            ['title' => 'Sistem IoT', 'verification_status' => 'revisi']
-        ]),
-        'ipk' => 3.50,
-        'ketersediaan' => 'Tersedia',
-    ]));
-    $rawRevision = SawCalculationService::computeRawScores($candRevision, $project);
-    expectEqual($rawRevision['experience'], 0.0, "Portofolio direvisi harus bernilai 0.0 (0)");
-
-    // D. Kosong / tidak ada portofolio -> skor 0.0 (0)
-    $candEmpty = new Student(['jurusan' => 'TRPL', 'nim' => 'EMP01']);
-    $candEmpty->setRelation('profile', new Profile([
-        'portofolio' => null,
-        'ipk' => 3.50,
-        'ketersediaan' => 'Tersedia',
-    ]));
-    $rawEmpty = SawCalculationService::computeRawScores($candEmpty, $project);
-    expectEqual($rawEmpty['experience'], 0.0, "Tidak ada portofolio harus bernilai 0.0 (0)");
+    expectEqual(SawCalculationService::computeRawScores($makeStudent('P0', null), $project)['experience'], 0.0);
+    expectEqual(SawCalculationService::computeRawScores($makeStudent('P0B', []), $project)['experience'], 0.0);
+    expectEqual(SawCalculationService::computeRawScores($makeStudent('P1', $itemsOf(1)), $project)['experience'], 0.60);
+    expectEqual(SawCalculationService::computeRawScores($makeStudent('P2', $itemsOf(2)), $project)['experience'], 0.60);
+    expectEqual(SawCalculationService::computeRawScores($makeStudent('P3', $itemsOf(3)), $project)['experience'], 0.80);
+    expectEqual(SawCalculationService::computeRawScores($makeStudent('P5', $itemsOf(5)), $project)['experience'], 1.00);
 });
 
 // 4. Test Integrasi SAW dengan Preset Proyek
@@ -166,7 +154,13 @@ $it("4. Perhitungan SAW menggunakan bobot sesuai preset proyek", function () {
 
     $studentVerified = new Student(['id' => 101, 'jurusan' => 'TRPL', 'nim' => 'S101']);
     $studentVerified->setRelation('profile', new Profile([
-        'portofolio' => json_encode([['title' => 'A', 'verification_status' => 'terverifikasi']]),
+        'portofolio' => json_encode([
+            ['title' => 'A1', 'verification_status' => 'terverifikasi'],
+            ['title' => 'A2', 'verification_status' => 'terverifikasi'],
+            ['title' => 'A3', 'verification_status' => 'terverifikasi'],
+            ['title' => 'A4', 'verification_status' => 'terverifikasi'],
+            ['title' => 'A5', 'verification_status' => 'terverifikasi'],
+        ]),
         'keahlian' => 'Flutter',
         'ipk' => 3.00,
         'ketersediaan' => 'Tersedia',
@@ -182,7 +176,7 @@ $it("4. Perhitungan SAW menggunakan bobot sesuai preset proyek", function () {
 
     $ranks = SawCalculationService::rankCandidates([$studentVerified, $studentPending], $projectPorto);
     expectEqual(count($ranks), 2);
-    expectEqual($ranks[0]['student']->id, 101, "Mahasiswa portofolio terverifikasi harus berada di peringkat 1 pada Fokus Portofolio");
+    expectEqual($ranks[0]['student']->id, 101, "Mahasiswa dengan 5 portofolio (nilai 100) harus berada di peringkat 1 pada Fokus Portofolio");
     expectTrue($ranks[0]['score'] > $ranks[1]['score']);
 });
 
@@ -196,7 +190,6 @@ $it("5. Penyimpanan dan pemuatan kembali preset pada database PostgreSQL", funct
         'nama_proyek' => 'Proyek Test SAW Preset DB',
         'deskripsi' => 'Deskripsi proyek pengujian',
         'preset_rekomendasi' => 'Fokus Akademik',
-        'jurusan' => 'TRPL',
         'status' => 'aktif',
     ], 'id');
 
@@ -240,7 +233,6 @@ $it("7. Uji pembuatan proyek dengan 4 preset resmi di database", function () {
             'nama_proyek' => "Proyek Preset {$presetName}",
             'deskripsi' => "Deskripsi proyek {$presetName}",
             'preset_rekomendasi' => $presetName,
-            'jurusan' => 'TRPL',
             'status' => 'aktif',
         ], 'id');
 
@@ -267,7 +259,6 @@ $it("8. API getCandidateRecommendations mengecualikan pemilik, anggota, dan unda
         'nama_proyek' => "Proyek Test Rekomendasi API",
         'deskripsi' => "Deskripsi proyek",
         'preset_rekomendasi' => 'Fokus Keahlian',
-        'jurusan' => 'TRPL',
         'status' => 'aktif',
     ], 'id');
 
@@ -328,7 +319,7 @@ $it("8. API getCandidateRecommendations mengecualikan pemilik, anggota, dan unda
     ]);
 
     $controller = new \App\Http\Controllers\CollaborationController();
-    $request = \Illuminate\Http\Request::create("/api/recommendations/candidates/{$projId}", 'GET');
+    $request = \Illuminate\Http\Request::create("/api/recommendations/candidates/{$projId}?limit=100", 'GET');
     $response = $controller->getCandidateRecommendations($request, $projId);
     $data = $response->getData();
 

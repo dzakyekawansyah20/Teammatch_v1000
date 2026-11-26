@@ -61,6 +61,7 @@ class MockRecommendationRepository implements RecommendationRepository {
     required Project project,
     required List<StudentProfile> allCandidates,
     String? preset,
+    Map<String, double>? customWeights,
   }) async {
     // Simulasi kalkulasi engine asinkronus
     await Future.delayed(const Duration(milliseconds: 250));
@@ -71,7 +72,17 @@ class MockRecommendationRepository implements RecommendationRepository {
         .toList();
 
     List<CriterionConfig>? customCriteria;
-    if (preset != null && SawEngine.defaultWeightPresets.containsKey(preset)) {
+    if (customWeights != null) {
+      customCriteria = SawEngine.defaultCriteria.map((c) {
+        return CriterionConfig(
+          key: c.key,
+          label: c.label,
+          weight: customWeights[c.key] ?? c.weight,
+          type: c.type,
+        );
+      }).toList();
+    } else if (preset != null &&
+        SawEngine.defaultWeightPresets.containsKey(preset)) {
       final weights = SawEngine.defaultWeightPresets[preset]!;
       customCriteria = SawEngine.defaultCriteria.map((c) {
         return CriterionConfig(

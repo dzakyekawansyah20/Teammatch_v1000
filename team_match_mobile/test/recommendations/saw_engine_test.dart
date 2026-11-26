@@ -284,5 +284,89 @@ void main() {
         );
       }
     });
+
+    test('12. Fungsi portfolioScore mengikuti aturan tangga (0/0.60/0.80/1.00)', () {
+      expect(SawEngine.portfolioScore(null), 0.0);
+      expect(SawEngine.portfolioScore(-5), 0.0);
+      expect(SawEngine.portfolioScore(-1), 0.0);
+      expect(SawEngine.portfolioScore(0), 0.0);
+      expect(SawEngine.portfolioScore(1), 0.60);
+      expect(SawEngine.portfolioScore(2), 0.60);
+      expect(SawEngine.portfolioScore(3), 0.80);
+      expect(SawEngine.portfolioScore(4), 0.80);
+      expect(SawEngine.portfolioScore(5), 1.00);
+      expect(SawEngine.portfolioScore(6), 1.00);
+      expect(SawEngine.portfolioScore(10), 1.00);
+    });
+
+    test('13. Urutan SAW berubah sesuai aturan tangga portofolio (0, 1, 3, 5)', () {
+      StudentProfile makeCandidate(String id, int portoCount) {
+        final links = List.generate(portoCount, (i) => 'https://example.com/$id/$i');
+        return StudentProfile(
+          id: id,
+          fullName: 'Kandidat $id',
+          studentNumberMock: id,
+          studyProgram: 'Teknik Informatika',
+          cohortYear: 2022,
+          bio: 'Bio',
+          skills: const ['Flutter', 'IoT', 'Python'],
+          interests: const ['IoT & Lingkungan'],
+          portfolioLinks: links,
+          availability: 'Tersedia',
+          gpa: 3.50,
+          createdAt: now,
+          updatedAt: now,
+        );
+      }
+
+      final c0 = makeCandidate('c0', 0);
+      final c1 = makeCandidate('c1', 1);
+      final c3 = makeCandidate('c3', 3);
+      final c5 = makeCandidate('c5', 5);
+
+      final ranked = SawEngine.rankCandidates(
+        candidates: [c0, c1, c3, c5],
+        project: testProject,
+      );
+
+      expect(ranked.map((r) => r.candidateId).toList(), ['c5', 'c3', 'c1', 'c0']);
+      expect(SawEngine.computeRawScores(c5, testProject)['experience'], 1.00);
+      expect(SawEngine.computeRawScores(c3, testProject)['experience'], 0.80);
+      expect(SawEngine.computeRawScores(c1, testProject)['experience'], 0.60);
+      expect(SawEngine.computeRawScores(c0, testProject)['experience'], 0.0);
+      expect(ranked[0].normalizedScores['experience'], closeTo(1.0, 0.0001));
+      expect(ranked[1].normalizedScores['experience'], closeTo(0.8, 0.0001));
+      expect(ranked[2].normalizedScores['experience'], closeTo(0.6, 0.0001));
+      expect(ranked[3].normalizedScores['experience'], closeTo(0.0, 0.0001));
+
+      // Jika kandidat tertinggi hanya memiliki 3 portofolio (0.80), tetap 0.80 (80%), bukan 100%
+      final rankedMax80 = SawEngine.rankCandidates(
+        candidates: [c0, c1, c3],
+        project: testProject,
+      );
+      expect(rankedMax80[0].candidateId, 'c3');
+      expect(rankedMax80[0].normalizedScores['experience'], closeTo(0.80, 0.0001));
+      expect(rankedMax80[1].normalizedScores['experience'], closeTo(0.60, 0.0001));
+      expect(rankedMax80[2].normalizedScores['experience'], closeTo(0.0, 0.0001));
+    });
+
+    test('14. Kunci bobot (rebalanceWeights) menjaga kriteria terkunci tetap utuh dan total 100%', () {
+      final start = Map<String, double>.from(
+        SawEngine.defaultWeightPresets['Standar Berimbang']!,
+      );
+      // Kunci IPK (0.05) dan Portofolio (0.25), lalu naikkan Skill ke 0.50
+      final updated = SawEngine.rebalanceWeights(
+        start,
+        'skill_match',
+        0.50,
+        lockedKeys: {'gpa', 'experience'},
+      );
+
+      expect(updated['gpa'], 0.05);
+      expect(updated['experience'], 0.25);
+      expect(updated['skill_match'], 0.50);
+      final total = updated.values.fold<double>(0.0, (a, b) => a + b);
+      expect(total, closeTo(1.0, 0.0001));
+    });
   });
 }

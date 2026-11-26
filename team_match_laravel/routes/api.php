@@ -1001,6 +1001,7 @@ Route::post('/admin/portofolio/verify', function (Request $request) {
     DB::table('profil')->where('user_id', $studentId)->update([
         'portofolio' => json_encode($items),
     ]);
+    \Illuminate\Support\Facades\Cache::increment('saw_global_ver');
 
     return response()->json([
         'success' => true,

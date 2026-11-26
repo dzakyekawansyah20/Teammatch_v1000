@@ -133,6 +133,122 @@ class SawEngine {
     return (sum - 1.0).abs() < 0.0001;
   }
 
+  /// Menyeimbangkan ulang 5 bobot SAW dalam unit 5% (total tepat 1.00) dengan menghormati kriteria yang dikunci.
+  static Map<String, double> rebalanceWeights(
+    Map<String, double> currentWeights,
+    String changedKey,
+    double newVal, {
+    Set<String> lockedKeys = const {},
+  }) {
+    final allKeys = defaultCriteria.map((c) => c.key).toList();
+    if (!allKeys.contains(changedKey) || lockedKeys.contains(changedKey)) {
+      return Map<String, double>.from(currentWeights);
+    }
+
+    final lockedOtherKeys = allKeys
+        .where((k) => k != changedKey && lockedKeys.contains(k))
+        .toList();
+    final unlockedOtherKeys = allKeys
+        .where((k) => k != changedKey && !lockedKeys.contains(k))
+        .toList();
+
+    final allocatedUnits = <String, int>{};
+    int lockedOtherUnitsSum = 0;
+    for (final k in lockedOtherKeys) {
+      final u = (((currentWeights[k] ?? 0.0) * 100) / 5).round().clamp(0, 20);
+      allocatedUnits[k] = u;
+      lockedOtherUnitsSum += u;
+    }
+
+    final maxAvailableForChanged = (20 - lockedOtherUnitsSum).clamp(0, 20);
+    final int newUnits;
+    if (unlockedOtherKeys.isEmpty) {
+      newUnits = maxAvailableForChanged;
+    } else {
+      newUnits = ((newVal * 100) / 5).round().clamp(0, maxAvailableForChanged);
+    }
+
+    allocatedUnits[changedKey] = newUnits;
+    final remainingUnits = (maxAvailableForChanged - newUnits).clamp(0, 20);
+
+    int currentOtherUnitsSum = 0;
+    final currentOtherUnits = <String, int>{};
+    for (final k in unlockedOtherKeys) {
+      final u = (((currentWeights[k] ?? 0.0) * 100) / 5).round().clamp(0, 20);
+      currentOtherUnits[k] = u;
+      currentOtherUnitsSum += u;
+    }
+
+    if (unlockedOtherKeys.isNotEmpty) {
+      if (remainingUnits <= 0) {
+        for (final k in unlockedOtherKeys) {
+          allocatedUnits[k] = 0;
+        }
+      } else if (currentOtherUnitsSum == 0) {
+        final base = remainingUnits ~/ unlockedOtherKeys.length;
+        final rem = remainingUnits % unlockedOtherKeys.length;
+        for (int i = 0; i < unlockedOtherKeys.length; i++) {
+          allocatedUnits[unlockedOtherKeys[i]] = base + (i < rem ? 1 : 0);
+        }
+      } else {
+        int sumAllocated = 0;
+        String? largestKey;
+        int maxVal = -1;
+
+        for (final k in unlockedOtherKeys) {
+          final oldU = currentOtherUnits[k]!;
+          final scaled = ((oldU * remainingUnits) / currentOtherUnitsSum)
+              .round();
+          allocatedUnits[k] = scaled;
+          sumAllocated += scaled;
+          if (scaled > maxVal) {
+            maxVal = scaled;
+            largestKey = k;
+          }
+        }
+
+        final diff = remainingUnits - sumAllocated;
+        if (diff > 0 && largestKey != null) {
+          allocatedUnits[largestKey] =
+              (allocatedUnits[largestKey]! + diff).clamp(0, 20);
+        } else if (diff < 0) {
+          int toDeduct = -diff;
+          final sortedKeys = List<String>.from(unlockedOtherKeys)
+            ..sort((a, b) => allocatedUnits[b]!.compareTo(allocatedUnits[a]!));
+          for (final k in sortedKeys) {
+            if (toDeduct <= 0) break;
+            final currentVal = allocatedUnits[k]!;
+            final deduct = currentVal.clamp(0, toDeduct);
+            allocatedUnits[k] = currentVal - deduct;
+            toDeduct -= deduct;
+          }
+        }
+      }
+    }
+
+    final result = <String, double>{};
+    for (final k in allKeys) {
+      result[k] = ((allocatedUnits[k] ?? 0) * 5) / 100.0;
+    }
+    return result;
+  }
+
+  /// Menghitung nilai mentah (x_ij) kriteria Portofolio berdasarkan jumlah portofolio (aturan tangga).
+  /// Skala diseragamkan 0.00 - 1.00 sesuai kriteria SAW lainnya.
+  /// Asumsi: 5 atau lebih portofolio bernilai 1.00. Jumlah negatif atau null dianggap 0.00.
+  static double portfolioScore(int? count) {
+    if (count == null || count <= 0) {
+      return 0.0;
+    }
+    if (count <= 2) {
+      return 0.60;
+    }
+    if (count <= 4) {
+      return 0.80;
+    }
+    return 1.00;
+  }
+
   /// Menghitung nilai mentah (x_ij) untuk setiap kandidat terhadap kriteria proyek
   static Map<String, double> computeRawScores(
     StudentProfile candidate,
@@ -180,42 +296,11 @@ class SawEngine {
         availabilityScore = 0.5;
     }
 
-    // 5. C5: Portofolio (Aturan Verifikasi: 25 belum diverifikasi, 100 terverifikasi, 0 direvisi)
-    double portfolioScore = 0.0;
-    final items = candidate.portfolioItems;
-    final statusNorm = candidate.portfolioVerificationStatus.toLowerCase().trim();
-
-    final hasVerified = statusNorm == 'verified' ||
-        statusNorm == 'terverifikasi' ||
-        items.any((it) {
-          final st = it.verificationStatus.toLowerCase().trim();
-          return st == 'verified' || st == 'terverifikasi';
-        });
-
-    final hasPending = statusNorm == 'pending' ||
-        statusNorm == 'menunggu' ||
-        items.any((it) {
-          final st = it.verificationStatus.toLowerCase().trim();
-          return st == 'pending' || st == 'menunggu';
-        });
-
-    final allRevision = items.isNotEmpty &&
-        items.every((it) {
-          final st = it.verificationStatus.toLowerCase().trim();
-          return st == 'revision' || st == 'revisi';
-        });
-
-    if (hasVerified) {
-      portfolioScore = 1.0; // 100 (Disetujui / Terverifikasi)
-    } else if (hasPending || candidate.portfolioLinks.isNotEmpty) {
-      portfolioScore = 0.25; // 25 (Belum diverifikasi / Menunggu verifikasi)
-    } else if (allRevision || statusNorm == 'revision' || statusNorm == 'revisi') {
-      portfolioScore = 0.0; // 0 (Direvisi)
-    } else if (items.isNotEmpty) {
-      portfolioScore = 0.25; // 25 (Item terunggah belum diverifikasi)
-    } else {
-      portfolioScore = 0.0; // Belum ada portofolio
-    }
+    // 5. C5: Portofolio (aturan tangga berdasarkan jumlah seluruh portofolio)
+    final portfolioCount = candidate.portfolioItems.isNotEmpty
+        ? candidate.portfolioItems.length
+        : candidate.portfolioLinks.length;
+    final experienceScore = portfolioScore(portfolioCount);
 
     // 6. C6: Indeks Prestasi Kumulatif (IPK) skala 4.00
     final gpaScore = math.min(1.0, math.max(0.0, candidate.gpa / 4.0));
@@ -224,7 +309,7 @@ class SawEngine {
       'skill_match': skillScore,
       'study_program_match': programScore,
       'availability': availabilityScore,
-      'experience': portfolioScore,
+      'experience': experienceScore,
       'gpa': gpaScore,
     };
   }
@@ -254,6 +339,13 @@ class SawEngine {
     final minPerCriterion = <String, double>{};
 
     for (final crit in activeCriteria) {
+      if (crit.key == 'experience') {
+        // Skala maksimum tetap 1.00 (5+ portofolio) agar 1-2 portofolio = 60% dan 3-4 = 80%, bukan 100%
+        maxPerCriterion[crit.key] = 1.0;
+        minPerCriterion[crit.key] = 0.0;
+        continue;
+      }
+
       double maxVal = 0.0;
       double minVal = double.infinity;
 
