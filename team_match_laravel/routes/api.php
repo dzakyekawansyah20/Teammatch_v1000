@@ -24,6 +24,29 @@ Route::get('/test', function () {
     ]);
 });
 
+// Endpoint serve file uploads dengan header CORS untuk Flutter Web & Mobile
+Route::get('/uploads/{path}', function (string $path) {
+    $fullPath = public_path('uploads/' . ltrim($path, '/'));
+    if (!file_exists($fullPath) || !is_file($fullPath)) {
+        abort(404);
+    }
+    $mimeType = File::mimeType($fullPath) ?: 'application/octet-stream';
+    return response()->file($fullPath, [
+        'Content-Type' => $mimeType,
+        'Access-Control-Allow-Origin' => '*',
+        'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+        'Access-Control-Allow-Headers' => '*',
+    ]);
+})->where('path', '.*');
+
+Route::options('/uploads/{path}', function () {
+    return response('', 200, [
+        'Access-Control-Allow-Origin' => '*',
+        'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+        'Access-Control-Allow-Headers' => '*',
+    ]);
+})->where('path', '.*');
+
 // Mengirim pesan
 Route::post('/chat', function (Request $request) {
     $request->validate([
@@ -294,7 +317,19 @@ Route::post('/login', function (Request $request) {
     if (($loginHost === 'http://localhost' || $loginHost === 'http://127.0.0.1') && config('app.env') === 'local') {
         $loginHost = 'http://127.0.0.1:8000';
     }
-    $loginAvatar = $user->foto_profil ? (str_starts_with($user->foto_profil, 'http') ? $user->foto_profil : rtrim($loginHost, '/') . '/' . ltrim($user->foto_profil, '/')) : null;
+    $loginAvatar = null;
+    if (!empty($user->foto_profil)) {
+        if (str_starts_with($user->foto_profil, 'http://') || str_starts_with($user->foto_profil, 'https://')) {
+            $loginAvatar = (str_contains($user->foto_profil, '/uploads/') && !str_contains($user->foto_profil, '/api/uploads/'))
+                ? str_replace('/uploads/', '/api/uploads/', $user->foto_profil)
+                : $user->foto_profil;
+        } else {
+            $cleanPath = ltrim($user->foto_profil, '/');
+            $loginAvatar = str_starts_with($cleanPath, 'uploads/')
+                ? rtrim($loginHost, '/') . '/api/' . $cleanPath
+                : rtrim($loginHost, '/') . '/api/uploads/' . $cleanPath;
+        }
+    }
 
     return response()->json([
         'success' => true,
@@ -369,9 +404,18 @@ if (!function_exists('getAdaptiveProfileData')) {
         $avatarUrl = null;
         if (!empty($fotoProfil)) {
             if (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://')) {
-                $avatarUrl = $fotoProfil;
+                if (str_contains($fotoProfil, '/uploads/') && !str_contains($fotoProfil, '/api/uploads/')) {
+                    $avatarUrl = str_replace('/uploads/', '/api/uploads/', $fotoProfil);
+                } else {
+                    $avatarUrl = $fotoProfil;
+                }
             } else {
-                $avatarUrl = rtrim($host, '/') . '/' . ltrim($fotoProfil, '/');
+                $cleanFoto = ltrim($fotoProfil, '/');
+                if (str_starts_with($cleanFoto, 'uploads/')) {
+                    $avatarUrl = rtrim($host, '/') . '/api/' . $cleanFoto;
+                } else {
+                    $avatarUrl = rtrim($host, '/') . '/api/uploads/' . $cleanFoto;
+                }
             }
         }
 
@@ -774,7 +818,7 @@ Route::post('/mahasiswa/{id}/avatar', function (Request $request, $id) {
     if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
         $host = 'http://127.0.0.1:8000';
     }
-    $fullAvatarUrl = rtrim($host, '/') . '/' . ltrim($relativePath, '/');
+    $fullAvatarUrl = rtrim($host, '/') . '/api/' . ltrim($relativePath, '/');
 
     return response()->json([
         'success' => true,
@@ -1241,9 +1285,20 @@ Route::get('/proyek', function () {
         $rawPoster = $p->poster_url ?? null;
         $resolvedPoster = null;
         if (!empty($rawPoster)) {
-            $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
-                ? $rawPoster
-                : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+            if (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://')) {
+                if (str_contains($rawPoster, '/uploads/') && !str_contains($rawPoster, '/api/uploads/')) {
+                    $resolvedPoster = str_replace('/uploads/', '/api/uploads/', $rawPoster);
+                } else {
+                    $resolvedPoster = $rawPoster;
+                }
+            } else {
+                $cleanPoster = ltrim($rawPoster, '/');
+                if (str_starts_with($cleanPoster, 'uploads/')) {
+                    $resolvedPoster = rtrim($host, '/') . '/api/' . $cleanPoster;
+                } else {
+                    $resolvedPoster = rtrim($host, '/') . '/api/uploads/' . $cleanPoster;
+                }
+            }
         }
 
         $data = (array) $p;
@@ -1378,9 +1433,20 @@ Route::get('/proyek/{id}', function ($id) {
     $rawPoster = $p->poster_url ?? null;
     $resolvedPoster = null;
     if (!empty($rawPoster)) {
-        $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
-            ? $rawPoster
-            : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+        if (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://')) {
+            if (str_contains($rawPoster, '/uploads/') && !str_contains($rawPoster, '/api/uploads/')) {
+                $resolvedPoster = str_replace('/uploads/', '/api/uploads/', $rawPoster);
+            } else {
+                $resolvedPoster = $rawPoster;
+            }
+        } else {
+            $cleanPoster = ltrim($rawPoster, '/');
+            if (str_starts_with($cleanPoster, 'uploads/')) {
+                $resolvedPoster = rtrim($host, '/') . '/api/' . $cleanPoster;
+            } else {
+                $resolvedPoster = rtrim($host, '/') . '/api/uploads/' . $cleanPoster;
+            }
+        }
     }
 
     $data = (array) $p;
@@ -1408,6 +1474,64 @@ Route::get('/proyek/{id}', function ($id) {
 });
 
 Route::post('/proyek', [ProyekController::class, 'store']);
+
+// Endpoint upload poster proyek umum (Sebelum atau sesudah proyek dibuat)
+Route::post('/proyek/upload-poster', function (Request $request) {
+    $request->validate([
+        'poster' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'pamflet' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'file' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+        'gambar' => 'nullable|file|mimes:jpeg,png,jpg,webp|max:5120',
+    ]);
+
+    $file = $request->file('poster') ?? $request->file('pamflet') ?? $request->file('file') ?? $request->file('gambar');
+    if (!$file) {
+        return response()->json(['success' => false, 'message' => 'Berkas poster tidak ditemukan'], 400);
+    }
+
+    $destination = public_path('uploads/project-posters');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($destination, 0755, true);
+
+    $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+    $filename = 'poster_' . time() . '_' . \Illuminate\Support\Str::random(8) . '.' . $ext;
+    $targetFullPath = $destination . DIRECTORY_SEPARATOR . $filename;
+    $sourcePath = $file->getRealPath();
+
+    if ($sourcePath && file_exists($sourcePath)) {
+        if (!@copy($sourcePath, $targetFullPath)) {
+            $streamIn = fopen($sourcePath, 'rb');
+            $streamOut = fopen($targetFullPath, 'wb');
+            if ($streamIn && $streamOut) {
+                stream_copy_to_stream($streamIn, $streamOut);
+                fclose($streamIn);
+                fclose($streamOut);
+            } else {
+                $file->move($destination, $filename);
+            }
+        }
+    } else {
+        $file->move($destination, $filename);
+    }
+
+    @chmod($targetFullPath, 0644);
+
+    $relativePath = 'uploads/project-posters/' . $filename;
+    $host = request()?->getSchemeAndHttpHost() ?: url('/');
+    if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
+        $host = 'http://127.0.0.1:8000';
+    }
+    $fullPosterUrl = rtrim($host, '/') . '/api/' . ltrim($relativePath, '/');
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Poster proyek berhasil diunggah',
+        'data' => [
+            'poster_url' => $fullPosterUrl,
+            'relative_path' => $relativePath,
+        ],
+        'poster_url' => $fullPosterUrl,
+    ]);
+});
 
 // Endpoint upload poster proyek (Multipart terpusat)
 Route::post('/proyek/{id}/poster', function (Request $request, $id) {
@@ -1471,7 +1595,7 @@ Route::post('/proyek/{id}/poster', function (Request $request, $id) {
     if (($host === 'http://localhost' || $host === 'http://127.0.0.1') && config('app.env') === 'local') {
         $host = 'http://127.0.0.1:8000';
     }
-    $fullPosterUrl = rtrim($host, '/') . '/' . ltrim($relativePath, '/');
+    $fullPosterUrl = rtrim($host, '/') . '/api/' . ltrim($relativePath, '/');
 
     return response()->json([
         'success' => true,
@@ -1580,9 +1704,20 @@ Route::post('/proyek/{id}', function (Request $request, $id) {
     $rawPoster = $updatedProject->poster_url ?? null;
     $resolvedPoster = null;
     if (!empty($rawPoster)) {
-        $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
-            ? $rawPoster
-            : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+        if (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://')) {
+            if (str_contains($rawPoster, '/uploads/') && !str_contains($rawPoster, '/api/uploads/')) {
+                $resolvedPoster = str_replace('/uploads/', '/api/uploads/', $rawPoster);
+            } else {
+                $resolvedPoster = $rawPoster;
+            }
+        } else {
+            $cleanPoster = ltrim($rawPoster, '/');
+            if (str_starts_with($cleanPoster, 'uploads/')) {
+                $resolvedPoster = rtrim($host, '/') . '/api/' . $cleanPoster;
+            } else {
+                $resolvedPoster = rtrim($host, '/') . '/api/uploads/' . $cleanPoster;
+            }
+        }
     }
 
     return response()->json([

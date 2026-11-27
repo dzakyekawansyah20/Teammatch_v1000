@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
@@ -11,7 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/app_colors.dart';
-
+import '../../../../core/network/api_service.dart';
 import '../../../../core/widgets/app_button.dart';
 
 import '../../../../core/widgets/app_smart_image.dart';
@@ -71,6 +72,8 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
   DateTime? _deadline;
 
   String? _posterUrl;
+
+  bool _isUploadingPoster = false;
 
   bool _isSaving = false;
 
@@ -496,396 +499,305 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
   }
 
+  Future<void> _pickPosterFromGallery({
+    BuildContext? sheetContext,
+    VoidCallback? onSheetUpdate,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+
+      if (mounted) {
+        setState(() => _isUploadingPoster = true);
+      }
+      onSheetUpdate?.call();
+
+      String? finalUrl;
+      try {
+        final bytes = await picked.readAsBytes();
+        final uploadRes = await ApiService.uploadFile(
+          '/proyek/upload-poster',
+          fileBytes: bytes,
+          fileName: picked.name,
+          fieldName: 'poster',
+        );
+        if (uploadRes['success'] == true && uploadRes['poster_url'] != null) {
+          finalUrl = uploadRes['poster_url'].toString();
+        } else if (uploadRes['data'] != null &&
+            uploadRes['data']['poster_url'] != null) {
+          finalUrl = uploadRes['data']['poster_url'].toString();
+        }
+      } catch (_) {
+        // Fallback jika mode offline di HP (non-web)
+        if (!kIsWeb && picked.path.isNotEmpty) {
+          finalUrl = picked.path;
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isUploadingPoster = false;
+        if (finalUrl != null && finalUrl.isNotEmpty) {
+          _posterUrl = finalUrl;
+        } else if (!kIsWeb) {
+          _posterUrl = picked.path;
+        }
+      });
+      onSheetUpdate?.call();
+
+      if (sheetContext != null && sheetContext.mounted) {
+        Navigator.of(sheetContext).pop();
+      }
+
+      if (_posterUrl != null && _posterUrl!.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Poster proyek berhasil dipilih!'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal mengunggah poster ke server.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingPoster = false);
+      onSheetUpdate?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memilih gambar dari galeri: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   void _openPosterPicker() {
-
     final urlController = TextEditingController(text: _posterUrl ?? '');
-
     final samplePosters = [
-
       'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600',
-
       'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=600',
-
       'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=600',
-
       'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600',
-
     ];
 
     showModalBottomSheet(
-
       context: context,
-
       isScrollControlled: true,
-
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-
       ),
-
-      builder: (ctx) => SingleChildScrollView(
-
-        child: Padding(
-
-          padding: EdgeInsets.only(
-
-            left: 20,
-
-            right: 20,
-
-            top: 20,
-
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-
-          ),
-
-          child: Column(
-
-            mainAxisSize: MainAxisSize.min,
-
-            crossAxisAlignment: CrossAxisAlignment.start,
-
-            children: [
-
-              Center(
-
-                child: Container(
-
-                  width: 44,
-
-                  height: 5,
-
-                  margin: const EdgeInsets.only(bottom: 14),
-
-                  decoration: BoxDecoration(
-
-                    color: AppColors.border,
-
-                    borderRadius: BorderRadius.circular(999),
-
-                  ),
-
-                ),
-
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          return SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
               ),
-
-              Row(
-
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
-                  const Text(
-
-                    'Poster / Pamflet Lowongan',
-
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-
-                  ),
-
-                  IconButton(
-
-                    icon: const Icon(Icons.close),
-
-                    onPressed: () => Navigator.of(ctx).pop(),
-
-                  ),
-
-                ],
-
-              ),
-
-              const SizedBox(height: 14),
-
-              SizedBox(
-
-                width: double.infinity,
-
-                child: ElevatedButton.icon(
-
-                  onPressed: () async {
-
-                    try {
-
-                      final picker = ImagePicker();
-
-                      final picked = await picker.pickImage(
-
-                        source: ImageSource.gallery,
-
-                        maxWidth: 1600,
-
-                        maxHeight: 1600,
-
-                        imageQuality: 85,
-
-                      );
-
-                      if (picked != null) {
-
-                        setState(() => _posterUrl = picked.path);
-
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-
-                      }
-
-                    } catch (e) {
-
-                      if (mounted) {
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-
-                          SnackBar(
-
-                            content: Text('Gagal memilih gambar dari galeri: $e'),
-
-                            backgroundColor: AppColors.error,
-
-                          ),
-
-                        );
-
-                      }
-
-                    }
-
-                  },
-
-                  icon: const Icon(Icons.photo_library_outlined, size: 18),
-
-                  label: const Text('Pilih dari Galeri Foto HP'),
-
-                  style: ElevatedButton.styleFrom(
-
-                    minimumSize: const Size(double.infinity, 44),
-
-                    backgroundColor: AppColors.primary,
-
-                    foregroundColor: Colors.white,
-
-                    shape: RoundedRectangleBorder(
-
-                      borderRadius: BorderRadius.circular(12),
-
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
-
-                    elevation: 0,
-
                   ),
-
-                ),
-
-              ),
-
-              const SizedBox(height: 14),
-
-              Row(
-
-                children: [
-
-                  const Expanded(child: Divider()),
-
-                  Padding(
-
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-
-                    child: Text(
-
-                      'atau pilih template',
-
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-
-                    ),
-
-                  ),
-
-                  const Expanded(child: Divider()),
-
-                ],
-
-              ),
-
-              const SizedBox(height: 12),
-
-              const Text(
-
-                'Pilih template poster relevan:',
-
-                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-
-              ),
-
-              const SizedBox(height: 10),
-
-              SizedBox(
-
-                height: 75,
-
-                child: ListView.separated(
-
-                  scrollDirection: Axis.horizontal,
-
-                  itemCount: samplePosters.length,
-
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-
-                  itemBuilder: (context, index) {
-
-                    final url = samplePosters[index];
-
-                    return GestureDetector(
-
-                      onTap: () {
-
-                        setState(() => _posterUrl = url);
-
-                        Navigator.of(ctx).pop();
-
-                      },
-
-                      child: Container(
-
-                        width: 120,
-
-                        height: 75,
-
-                        decoration: BoxDecoration(
-
-                          borderRadius: BorderRadius.circular(8),
-
-                          border: Border.all(
-
-                            color: _posterUrl == url
-
-                                ? AppColors.primary
-
-                                : Colors.transparent,
-
-                            width: 3,
-
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Poster / Pamflet Proyek',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
-
+                          overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
 
-                        child: ClipRRect(
-
-                          borderRadius: BorderRadius.circular(5),
-
-                          child: Image.network(
-
-                            url,
-
-                            fit: BoxFit.cover,
-
-                            errorBuilder: (_, _, _) => Container(
-
-                              color: AppColors.primaryLight.withAlpha(50),
-
-                              child: const Icon(
-
-                                Icons.image,
-
-                                size: 24,
-
-                                color: AppColors.textMuted,
-
+                  // Tombol Utama: Upload dari Galeri HP (Sama seperti Foto Profil & Portofolio)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      key: const Key('btn_pick_poster_gallery'),
+                      icon: _isUploadingPoster
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
                               ),
-
-                            ),
-
-                          ),
-
+                            )
+                          : const Icon(Icons.photo_library_rounded, size: 20),
+                      label: Text(
+                        _isUploadingPoster
+                            ? 'Mengunggah Poster...'
+                            : 'Pilih Foto dari Galeri HP',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
                         ),
-
                       ),
-
-                    );
-
-                  },
-
-                ),
-
-              ),
-
-              const SizedBox(height: 20),
-
-              const Text(
-
-                'Atau masukkan URL gambar / pamflet online:',
-
-                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-
-              ),
-
-              const SizedBox(height: 8),
-
-              Row(
-
-                children: [
-
-                  Expanded(
-
-                    child: TextField(
-
-                      controller: urlController,
-
-                      decoration: const InputDecoration(
-
-                        hintText: 'https://...',
-
-                        border: OutlineInputBorder(),
-
-                        contentPadding: EdgeInsets.symmetric(
-
-                          horizontal: 12,
-
-                          vertical: 10,
-
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
-
+                        elevation: 0,
                       ),
-
+                      onPressed: _isUploadingPoster
+                          ? null
+                          : () => _pickPosterFromGallery(
+                                sheetContext: ctx,
+                                onSheetUpdate: () {
+                                  if (ctx.mounted) setSheetState(() {});
+                                },
+                              ),
                     ),
-
                   ),
-
-                  const SizedBox(width: 8),
-
-                  ElevatedButton(
-
-                    onPressed: () {
-
-                      final trimmed = urlController.text.trim();
-
-                      setState(
-
-                        () => _posterUrl = trimmed.isEmpty ? null : trimmed,
-
-                      );
-
-                      Navigator.of(ctx).pop();
-
-                    },
-
-                    child: const Text('Terapkan'),
-
+                  const SizedBox(height: 16),
+                  const Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'ATAU PILIH TEMPLATE',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
                   ),
-
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Pilih template poster relevan:',
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 75,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: samplePosters.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final url = samplePosters[index];
+                        final isSelected = _posterUrl == url;
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() => _posterUrl = url);
+                            Navigator.of(ctx).pop();
+                          },
+                          child: Container(
+                            width: 120,
+                            height: 75,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: AppSmartImage(
+                                imageSource: url,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Atau masukkan URL gambar / pamflet online:',
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: urlController,
+                          decoration: const InputDecoration(
+                            hintText: 'https://...',
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          final trimmed = urlController.text.trim();
+                          setState(
+                            () => _posterUrl = trimmed.isEmpty ? null : trimmed,
+                          );
+                          Navigator.of(ctx).pop();
+                        },
+                        child: const Text('Terapkan'),
+                      ),
+                    ],
+                  ),
                 ],
-
               ),
-
-            ],
-
-          ),
-
-        ),
-
+            ),
+          );
+        },
       ),
-
     );
-
   }
 
   Future<void> _handleSubmit() async {
@@ -1318,84 +1230,128 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
                 ] else ...[
 
-                  InkWell(
-
-                    onTap: _openPosterPicker,
-
-                    borderRadius: BorderRadius.circular(12),
-
-                    child: Container(
-
-                      height: 95,
-
-                      width: double.infinity,
-
-                      decoration: BoxDecoration(
-
-                        color: AppColors.surface,
-
-                        borderRadius: BorderRadius.circular(12),
-
-                        border: Border.all(color: AppColors.border),
-
-                      ),
-
-                      child: const Column(
-
-                        mainAxisAlignment: MainAxisAlignment.center,
-
-                        children: [
-
-                          Icon(
-
-                            Icons.add_photo_alternate_outlined,
-
-                            size: 30,
-
-                            color: AppColors.primary,
-
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: const Key('btn_open_poster_picker'),
+                      onTap: _openPosterPicker,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 22,
+                          horizontal: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFFBFDBFE),
+                            width: 1.5,
                           ),
-
-                          SizedBox(height: 6),
-
-                          Text(
-
-                            'Upload Poster / Pamflet Lowongan (Opsional)',
-
-                            style: TextStyle(
-
-                              fontSize: 13,
-
-                              fontWeight: FontWeight.w600,
-
-                              color: AppColors.primary,
-
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight.withAlpha(50),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.primary.withAlpha(80),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.add_photo_alternate_rounded,
+                                size: 26,
+                                color: AppColors.primary,
+                              ),
                             ),
-
-                          ),
-
-                          SizedBox(height: 2),
-
-                          Text(
-
-                            'Pilih gambar dari galeri HP atau penyimpanan file',
-
-                            style: TextStyle(
-
-                              fontSize: 11,
-
-                              color: AppColors.textMuted,
-
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Upload Poster / Pamflet Proyek (Opsional)',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                              ),
                             ),
-
-                          ),
-
-                        ],
-
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Pilih foto dari galeri HP, template, atau URL gambar pamflet',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFF64748B),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _isUploadingPoster
+                                  ? null
+                                  : () => _pickPosterFromGallery(),
+                              icon: _isUploadingPoster
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.photo_library_outlined,
+                                      size: 16,
+                                    ),
+                              label: Text(
+                                _isUploadingPoster
+                                    ? 'Mengunggah...'
+                                    : 'Pilih Foto dari Galeri HP',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 1.3,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            TextButton(
+                              onPressed: _openPosterPicker,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                              ),
+                              child: const Text(
+                                'Atau pilih template / masukkan URL',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-
                     ),
-
                   ),
 
                 ],
@@ -1423,7 +1379,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                 const SizedBox(height: 6),
 
                 DropdownButtonFormField<String>(
-
+                  isExpanded: true,
                   initialValue: _selectedCategory,
 
                   items: _categories.map((c) {

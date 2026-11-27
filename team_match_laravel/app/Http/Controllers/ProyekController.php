@@ -79,15 +79,17 @@ class ProyekController extends Controller
 
         // Handle Poster File Upload / Poster URL
         $posterFile = $request->file('poster') ?? $request->file('pamflet') ?? $request->file('file');
-        if ($posterFile && $posterFile->isValid()) {
-            $destination = public_path('uploads/project-posters');
-            \Illuminate\Support\Facades\File::ensureDirectoryExists($destination, 0755, true);
-            $ext = strtolower($posterFile->getClientOriginalExtension() ?: 'jpg');
-            $filename = 'poster_' . time() . '_' . \Illuminate\Support\Str::random(8) . '.' . $ext;
-            $posterFile->move($destination, $filename);
-            $insertData['poster_url'] = 'uploads/project-posters/' . $filename;
-        } elseif ($request->filled('poster_url')) {
-            $insertData['poster_url'] = $request->input('poster_url');
+        if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'poster_url')) {
+            if ($posterFile && $posterFile->isValid()) {
+                $destination = public_path('uploads/project-posters');
+                \Illuminate\Support\Facades\File::ensureDirectoryExists($destination, 0755, true);
+                $ext = strtolower($posterFile->getClientOriginalExtension() ?: 'jpg');
+                $filename = 'poster_' . time() . '_' . \Illuminate\Support\Str::random(8) . '.' . $ext;
+                $posterFile->move($destination, $filename);
+                $insertData['poster_url'] = 'uploads/project-posters/' . $filename;
+            } elseif ($request->filled('poster_url')) {
+                $insertData['poster_url'] = $request->input('poster_url');
+            }
         }
 
         $id = DB::table('proyek')->insertGetId($insertData, 'id');
@@ -138,32 +140,38 @@ class ProyekController extends Controller
             'status' => 'aktif',
         ]);
 
+        $selectCols = [
+            'p.id',
+            'p.pembuat_id',
+            'p.kategori_id',
+            'p.nama_proyek',
+            'p.deskripsi',
+            'p.status',
+            'p.tanggal_buat',
+            'u.nama as nama_pembuat',
+            'u.email as email_pembuat',
+            'u.foto_profil as foto_pembuat',
+            'm.nim as nim_pembuat',
+            'm.jurusan as jurusan_pembuat',
+            'm.angkatan as angkatan_pembuat',
+            'pr.bio as bio_pembuat',
+            'pr.keahlian as keahlian_pembuat',
+            'k.nama_kategori',
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'jurusan')) {
+            $selectCols[] = 'p.jurusan as prodi_proyek';
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('proyek', 'poster_url')) {
+            $selectCols[] = 'p.poster_url';
+        }
+
         $proyek = DB::table('proyek as p')
             ->leftJoin('users as u', 'p.pembuat_id', '=', 'u.id')
             ->leftJoin('mahasiswa as m', 'p.pembuat_id', '=', 'm.id')
             ->leftJoin('profil as pr', 'p.pembuat_id', '=', 'pr.user_id')
             ->leftJoin('kategori as k', 'p.kategori_id', '=', 'k.id')
             ->where('p.id', $id)
-            ->select(
-                'p.id',
-                'p.pembuat_id',
-                'p.kategori_id',
-                'p.nama_proyek',
-                'p.deskripsi',
-                'p.status',
-                'p.tanggal_buat',
-                'u.nama as nama_pembuat',
-                'u.email as email_pembuat',
-                'u.foto_profil as foto_pembuat',
-                'm.nim as nim_pembuat',
-                'm.jurusan as jurusan_pembuat',
-                'm.angkatan as angkatan_pembuat',
-                'pr.bio as bio_pembuat',
-                'pr.keahlian as keahlian_pembuat',
-                'k.nama_kategori',
-                'p.jurusan as prodi_proyek',
-                'p.poster_url'
-            )
+            ->select($selectCols)
             ->first();
 
         $host = request()?->getSchemeAndHttpHost() ?: url('/');
@@ -173,9 +181,16 @@ class ProyekController extends Controller
         $rawPoster = $proyek->poster_url ?? null;
         $resolvedPoster = null;
         if (!empty($rawPoster)) {
-            $resolvedPoster = (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://'))
-                ? $rawPoster
-                : rtrim($host, '/') . '/' . ltrim($rawPoster, '/');
+            if (str_starts_with($rawPoster, 'http://') || str_starts_with($rawPoster, 'https://')) {
+                $resolvedPoster = (str_contains($rawPoster, '/uploads/') && !str_contains($rawPoster, '/api/uploads/'))
+                    ? str_replace('/uploads/', '/api/uploads/', $rawPoster)
+                    : $rawPoster;
+            } else {
+                $cleanPoster = ltrim($rawPoster, '/');
+                $resolvedPoster = str_starts_with($cleanPoster, 'uploads/')
+                    ? rtrim($host, '/') . '/api/' . $cleanPoster
+                    : rtrim($host, '/') . '/api/uploads/' . $cleanPoster;
+            }
         }
 
         $prodiValue = $proyek->prodi_proyek ?? $proyek->jurusan_pembuat ?? 'TRPL';
