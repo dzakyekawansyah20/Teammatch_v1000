@@ -4,7 +4,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  ArrowRight,
   ExternalLink,
   GraduationCap,
   AlertCircle,
@@ -725,7 +724,6 @@ export const LoginView: React.FC = () => {
               }}
             >
               <span>Masuk ke Akun</span>
-              <ArrowRight size={16} />
             </button>
           </form>
 

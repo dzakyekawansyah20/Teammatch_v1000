@@ -373,7 +373,6 @@
                 <!-- Submit Button -->
                 <button type="submit" class="btn-submit">
                     <span>Masuk ke Akun</span>
-                    <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i>
                 </button>
             </form>
 
