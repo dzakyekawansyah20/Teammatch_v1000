@@ -59,17 +59,25 @@ class ApiService {
 
         if (isLocalServer) {
           final targetPort = baseUri.hasPort ? baseUri.port : null;
+          var newPath = parsed.path;
+          if (newPath.contains('/uploads/') && !newPath.contains('/api/uploads/')) {
+            newPath = newPath.replaceFirst('/uploads/', '/api/uploads/');
+          }
           return parsed.replace(
             scheme: baseUri.scheme,
             host: baseUri.host,
             port: targetPort,
+            path: newPath,
           ).toString();
         }
       }
       return trimmed;
     }
 
-    final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    var cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    if (cleanPath.contains('/uploads/') && !cleanPath.contains('/api/uploads/')) {
+      cleanPath = cleanPath.replaceFirst('/uploads/', '/api/uploads/');
+    }
     return '$serverOrigin$cleanPath';
   }
 

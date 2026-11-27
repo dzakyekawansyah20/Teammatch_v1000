@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../../../../core/network/api_service.dart';
 import '../../domain/models/project.dart';
 import '../../domain/repositories/project_repository.dart';
@@ -80,7 +81,8 @@ class ApiProjectRepository implements ProjectRepository {
     }
 
     String? posterUrl = project.posterUrl;
-    final isLocalFile = posterUrl != null &&
+    final isLocalFile = !kIsWeb &&
+        posterUrl != null &&
         !posterUrl.startsWith('http://') &&
         !posterUrl.startsWith('https://') &&
         !posterUrl.startsWith('uploads/');
@@ -142,7 +144,8 @@ class ApiProjectRepository implements ProjectRepository {
   @override
   Future<Project> updateProject(Project project) async {
     String? posterUrl = project.posterUrl;
-    final isLocalFile = posterUrl != null &&
+    final isLocalFile = !kIsWeb &&
+        posterUrl != null &&
         !posterUrl.startsWith('http://') &&
         !posterUrl.startsWith('https://') &&
         !posterUrl.startsWith('uploads/');
