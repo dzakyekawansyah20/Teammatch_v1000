@@ -5,7 +5,7 @@
     >
         <div>
             <h1 style="font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">
-                Jelajah Lowongan Proyek PJBL
+                Jelajah Lowongan Proyek
             </h1>
             <p style="font-size: 13.5px; color: var(--color-text-secondary); margin-top: 2px;">
                 Temukan lowongan tim yang sedang mencari keahlian Anda atau inisiasi proyek baru

@@ -10,6 +10,7 @@ import 'package:team_match_mobile/features/projects/presentation/screens/project
 import 'package:team_match_mobile/features/recommendations/domain/models/project_recommendation.dart';
 import 'package:team_match_mobile/features/recommendations/domain/models/recommendation.dart';
 import 'package:team_match_mobile/features/recommendations/domain/repositories/recommendation_repository.dart';
+import 'package:team_match_mobile/features/recommendations/domain/services/saw_engine.dart';
 
 class FakeRecommendationRepo implements RecommendationRepository {
   List<ProjectRecommendation> resultProjects = [];
@@ -32,8 +33,40 @@ class FakeRecommendationRepo implements RecommendationRepository {
     required Project project,
     required List<StudentProfile> allCandidates,
     String? preset,
+    Map<String, double>? customWeights,
   }) async {
-    return [];
+    final eligibleCandidates = allCandidates
+        .where((c) => c.id != project.ownerId)
+        .toList();
+
+    List<CriterionConfig>? customCriteria;
+    if (customWeights != null) {
+      customCriteria = SawEngine.defaultCriteria.map((c) {
+        return CriterionConfig(
+          key: c.key,
+          label: c.label,
+          weight: customWeights[c.key] ?? c.weight,
+          type: c.type,
+        );
+      }).toList();
+    } else if (preset != null &&
+        SawEngine.defaultWeightPresets.containsKey(preset)) {
+      final weights = SawEngine.defaultWeightPresets[preset]!;
+      customCriteria = SawEngine.defaultCriteria.map((c) {
+        return CriterionConfig(
+          key: c.key,
+          label: c.label,
+          weight: weights[c.key] ?? c.weight,
+          type: c.type,
+        );
+      }).toList();
+    }
+
+    return SawEngine.rankCandidates(
+      candidates: eligibleCandidates,
+      project: project,
+      criteria: customCriteria ?? SawEngine.defaultCriteria,
+    );
   }
 }
 

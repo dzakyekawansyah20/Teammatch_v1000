@@ -3,7 +3,7 @@
     <div style="margin-bottom: 22px;">
         <div style="display: flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 700; font-size: 13px; margin-bottom: 4px;">
             <i data-lucide="mail" style="width: 16px; height: 16px;"></i>
-            <span>Kolaborasi Tim PJBL</span>
+            <span>Kolaborasi Tim</span>
         </div>
         <h1 style="font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">
             Undangan Bergabung
@@ -64,7 +64,7 @@
                             <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
                                 <div>
                                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                                        <span class="badge badge-sky" style="font-size: 10.5px;">{{ $inv->project->category ?? 'PJBL' }}</span>
+                                        <span class="badge badge-sky" style="font-size: 10.5px;">{{ $inv->project->category ?? 'Proyek' }}</span>
                                         <span class="badge badge-primary" style="font-size: 10.5px;">Tawaran Role: {{ $inv->role_offered }}</span>
                                     </div>
                                     <h4 style="font-size: 17px; font-weight: 800; color: var(--color-text-primary);">

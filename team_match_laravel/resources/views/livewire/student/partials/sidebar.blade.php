@@ -12,9 +12,6 @@
                         <span style="font-size: 17px; font-weight: 800; color: var(--color-text-primary); letter-spacing: -0.4px; line-height: 1.2;">
                             TeamMatch
                         </span>
-                        <span class="badge badge-primary" style="font-size: 9.5px; padding: 2px 6px; font-weight: 700;">
-                            PJBL
-                        </span>
                     </div>
                     <div style="font-size: 11px; font-weight: 600; color: var(--color-text-secondary); margin-top: 1px;">
                         Portal Mahasiswa
@@ -135,7 +132,7 @@
                     >
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <i data-lucide="sparkles" style="width: 17px; height: 17px; color: {{ $activeTab === 'recommendations' ? 'var(--color-primary)' : 'inherit' }};"></i>
-                            <span>Rekomendasi Tim (SAW)</span>
+                            <span>Rekomendasi Tim</span>
                         </div>
                     </button>
                 </div>
@@ -171,16 +168,6 @@
                             <span>Profil Mahasiswa</span>
                         </div>
                     </button>
-
-                    <button
-                        wire:click="setTab('settings')"
-                        style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s ease; background-color: {{ $activeTab === 'settings' ? 'var(--color-primary-pale)' : 'transparent' }}; color: {{ $activeTab === 'settings' ? 'var(--color-primary)' : 'var(--color-text-secondary)' }};"
-                    >
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <i data-lucide="settings" style="width: 17px; height: 17px; color: {{ $activeTab === 'settings' ? 'var(--color-primary)' : 'inherit' }};"></i>
-                            <span>Pengaturan</span>
-                        </div>
-                    </button>
                 </div>
             </div>
         </nav>
@@ -189,9 +176,9 @@
     <!-- Bottom User Profile Card -->
     <div style="flex-shrink: 0; border-top: 1px solid var(--color-border); padding: 12px 14px; background-color: #FFFFFF;">
         <div
-            wire:click="setTab('settings')"
+            wire:click="setTab('profile')"
             style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background-color: var(--color-surface-variant); border: 1px solid var(--color-border); cursor: pointer;"
-            title="Pengaturan akun"
+            title="Profil saya"
         >
             <img src="{{ $currentStudent->avatar }}" alt="{{ $currentStudent->name }}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--color-primary); flex-shrink: 0;" />
             <div style="min-width: 0; flex: 1;">

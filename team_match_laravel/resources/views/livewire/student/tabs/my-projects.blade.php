@@ -6,7 +6,7 @@
                 Proyek & Tim Saya
             </h1>
             <p style="font-size: 13.5px; color: var(--color-text-secondary); margin-top: 2px;">
-                Kelola proyek PJBL yang Anda ketuai dan pantau kelompok yang Anda ikuti
+                Kelola proyek yang Anda ketuai dan pantau kelompok yang Anda ikuti
             </p>
         </div>
 
@@ -59,7 +59,7 @@
                 <div class="tm-card tm-card-blue-stroke" style="padding: 22px; background-color: #FFFFFF; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category ?: 'PJBL' }}</span>
+                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category ?: 'Proyek' }}</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 @if($reqCount > 0)
                                     <span class="badge badge-warning" style="font-size: 11px;">
@@ -143,10 +143,10 @@
                                 wire:click="openProjectRecommendations('{{ $p->id }}')"
                                 class="btn btn-sm btn-outline"
                                 style="font-size: 11.5px; padding: 5px 12px; color: var(--color-primary); border-color: #BFDBFE; font-weight: 700;"
-                                title="Lihat Rekomendasi Rekan Tim (SAW)"
+                                title="Lihat Rekomendasi Rekan Tim"
                             >
                                 <i data-lucide="sparkles" style="width: 13px; height: 13px;"></i>
-                                <span>Rekomendasi SAW</span>
+                                <span>Rekomendasi</span>
                             </button>
                             <button
                                 type="button"
@@ -168,7 +168,7 @@
                         Belum Menginisiasi Proyek
                     </h3>
                     <p style="font-size: 13px; max-width: 360px; margin: 0 auto 16px;">
-                        Punya ide proyek PJBL menarik? Inisiasi proyek sekarang dan rekrut rekan tim dengan bantuan rekomendasi!
+                        Punya ide proyek menarik? Inisiasi proyek sekarang dan rekrut rekan tim dengan bantuan rekomendasi!
                     </p>
                     <button type="button" wire:click="openProjectForm" class="btn btn-primary btn-sm">
                         <i data-lucide="plus-circle" style="width: 15px; height: 15px;"></i>
@@ -184,7 +184,7 @@
                 <div class="tm-card tm-card-blue-stroke" style="padding: 22px; background-color: #FFFFFF; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category ?: 'PJBL' }}</span>
+                            <span class="badge badge-sky" style="font-size: 11px;">{{ $p->category ?: 'Proyek' }}</span>
                             <span class="badge badge-success" style="font-size: 11px;">
                                 Anggota Aktif
                             </span>

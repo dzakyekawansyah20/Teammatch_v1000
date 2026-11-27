@@ -9,14 +9,14 @@
     <div style="margin-bottom: 22px;">
         <div style="display: flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 700; font-size: 13px; margin-bottom: 4px;">
             <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
-            <span>Portal Tata Kelola & SPK Rekomendasi Ekosistem PJBL</span>
+            <span>Portal Tata Kelola</span>
         </div>
         <h1 style="font-size: 26px; font-weight: 800; color: var(--color-text-primary); letter-spacing: -0.5px; line-height: 1.25;">
-            Selamat Datang, Koordinator PJBL<br />
+            Selamat Datang, Koordinator<br />
             Kelola <span style="color: var(--color-primary);">Ekosistem Tim & Validasi Proyek</span>
         </h1>
         <p style="font-size: 13px; color: var(--color-text-secondary); margin-top: 4px;">
-            Semester Ganjil 2026/2027 • Pemantauan Kolaborasi Mahasiswa, Moderasi Proposal & Rekomendasi SPK SAW
+            Semester Ganjil 2026/2027 • Pemantauan Kolaborasi Mahasiswa, Moderasi Proposal & Rekomendasi
         </p>
     </div>
 
@@ -119,7 +119,7 @@
             <!-- Pill 3: Konfigurasi SAW -->
             <div wire:click="setTab('saw')" style="padding: 9px 20px; background-color: #FFFFFF; border: 1.5px solid #BFDBFE; border-radius: 9999px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.05);" class="tm-card-interactive">
                 <i data-lucide="sliders" style="width: 17px; height: 17px; color: var(--color-primary);"></i>
-                <span style="font-size: 13px; font-weight: 700; color: #1E3A8A;">Konfigurasi SPK SAW</span>
+                <span style="font-size: 13px; font-weight: 700; color: #1E3A8A;">Konfigurasi Rekomendasi</span>
             </div>
 
             <!-- Pill 4: Katalog Lomba -->
@@ -142,7 +142,7 @@
         <div class="tm-card tm-card-interactive tm-card-blue-stroke" style="padding: 20px 22px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
                 <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-secondary);">
-                    Total Proyek PJBL
+                    Total Proyek
                 </span>
                 <div style="width: 40px; height: 40px; border-radius: 12px; background-color: var(--color-primary-pale); color: var(--color-primary); display: flex; align-items: center; justify-content: center;">
                     <i data-lucide="folder-git-2" style="width: 20px; height: 20px;"></i>
@@ -284,7 +284,7 @@
                             <div style="height: 100px; background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%); display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #BFDBFE;">
                                 <div style="display: flex; align-items: center; gap: 8px; color: var(--color-primary);">
                                     <i data-lucide="folder-kanban" style="width: 24px; height: 24px;"></i>
-                                    <span style="font-size: 13px; font-weight: 800;">Proposal Proyek PJBL</span>
+                                    <span style="font-size: 13px; font-weight: 800;">Proposal Proyek</span>
                                 </div>
                                 <span class="badge {{ $isPending ? 'badge-warning' : 'badge-danger' }}" style="font-size: 11px;">
                                     {{ $isPending ? 'Menunggu Approval' : 'Kekurangan Anggota' }}
@@ -368,7 +368,7 @@
                     </span>
                 </div>
                 <p style="font-size: 13px; color: var(--color-text-secondary); margin-top: 2px;">
-                    Daftar mahasiswa yang belum memiliki kelompok PJBL dan siap diintervensi oleh koordinator
+                    Daftar mahasiswa yang belum memiliki kelompok dan siap diintervensi oleh koordinator
                 </p>
             </div>
 
@@ -385,7 +385,7 @@
                 </div>
                 <h4 style="font-size: 15.5px; font-weight: 800; color: var(--color-text-primary);">Semua Mahasiswa Telah Terdistribusi</h4>
                 <p style="font-size: 12.5px; color: var(--color-text-secondary); margin-top: 4px;">
-                    Seluruh mahasiswa aktif telah tergabung dalam kelompok proyek PJBL semester ini.
+                    Seluruh mahasiswa aktif telah tergabung dalam kelompok proyek semester ini.
                 </p>
             </div>
         @else
@@ -505,7 +505,7 @@
                         Distribusi Tim per Program Studi
                     </h3>
                     <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 2px;">
-                        Persentase sebaran inisiasi proyek PJBL
+                        Persentase sebaran inisiasi proyek
                     </p>
                 </div>
                 <div style="width: 38px; height: 38px; border-radius: 12px; background-color: var(--color-primary-pale); color: var(--color-primary); display: flex; align-items: center; justify-content: center;">
@@ -543,7 +543,7 @@
                     </p>
                 </div>
                 <span class="badge badge-primary" style="font-size: 11px; padding: 4px 10px;">
-                    SPK SAW Radar
+                    Radar Rekomendasi
                 </span>
             </div>
 

@@ -7,6 +7,7 @@ use App\Models\ProjectMember;
 use App\Models\Student;
 use App\Models\SawWeight;
 use App\Models\ActivityLog;
+use App\Models\Notification;
 use App\Services\SawCalculationService;
 use Illuminate\Support\Collection;
 use Livewire\Component;
@@ -57,6 +58,32 @@ class AdminPortal extends Component
 
     // Toasts
     public array $toasts = [];
+
+    public bool $isAdminNotifOpen = false;
+
+    public function toggleAdminNotif()
+    {
+        $this->isAdminNotifOpen = !$this->isAdminNotifOpen;
+    }
+
+    public function markAdminNotificationAsRead(int|string $notificationId)
+    {
+        $notif = Notification::find($notificationId);
+        if ($notif && $notif->is_admin) {
+            $notif->markAsRead();
+
+            // Redirect / set tab sesuai target
+            $targetTab = $notif->data['target_tab'] ?? null;
+            if ($targetTab === 'projects') {
+                $this->setTab('projects');
+                if (!empty($notif->data['project_id'])) {
+                    $this->openProjectDetailModal((string) $notif->data['project_id']);
+                }
+            } elseif ($targetTab === 'saw' || $targetTab === 'portfolio') {
+                $this->setTab('saw');
+            }
+        }
+    }
 
     public function setSawPreset(string $preset)
     {
@@ -369,6 +396,9 @@ class AdminPortal extends Component
 
         $competitions = collect();
         $activityLogs = ActivityLog::query()->orderByDesc('tanggal')->take(6)->get();
+        $adminUnreadNotifCount = Notification::forAdmin()->unread()->count();
+        $adminNotifications = Notification::forAdmin()->orderByDesc('waktu')->take(30)->get();
+
         $sawProject = $allProjects->firstWhere('id', $this->selectedSawProjectId) ?? $allProjects->first();
         $sawRankResults = $sawProject
             ? SawCalculationService::rankCandidates($allStudents, $sawProject, $this->sawWeights)
@@ -391,6 +421,8 @@ class AdminPortal extends Component
         $skillDemands = collect();
 
         return view('livewire.admin.admin-portal', [
+            'adminUnreadNotifCount' => $adminUnreadNotifCount,
+            'adminNotifications' => $adminNotifications,
             'projects' => $projects,
             'students' => $students,
             'competitions' => $competitions,

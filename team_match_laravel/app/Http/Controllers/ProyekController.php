@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\NotificationService;
+use App\Models\Project;
 use Illuminate\Support\Facades\Validator;
 
 class ProyekController extends Controller
@@ -195,6 +197,16 @@ class ProyekController extends Controller
         $data['members'] = [];
         $data['preset'] = $presetNorm;
         $data['preset_rekomendasi'] = $presetNorm;
+
+        // Notifikasi ke Admin: proyek baru dibuat oleh mahasiswa
+        try {
+            $createdProject = Project::find($id);
+            if ($createdProject) {
+                NotificationService::notifyAdminProjectCreated($createdProject);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi admin project: ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,

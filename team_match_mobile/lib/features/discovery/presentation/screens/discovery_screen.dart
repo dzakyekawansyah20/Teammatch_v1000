@@ -252,7 +252,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Jelajah Proyek PJBL'),
+        title: const Text('Jelajah Proyek'),
       ),
       body: Column(
         children: [
@@ -446,7 +446,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               builder: (context) {
                 if (projectProv.isLoading) {
                   return const LoadingView(
-                    message: 'Memuat lowongan proyek PJBL...',
+                    message: 'Memuat lowongan proyek...',
                   );
                 }
 

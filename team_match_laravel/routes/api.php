@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use App\Models\User;
+use App\Models\Notification;
+use App\Services\NotificationService;
 
 // Endpoint untuk mengecek user yang sedang login
 Route::get('/user', function (Request $request) {
@@ -877,6 +879,12 @@ Route::post('/mahasiswa/{id}/portofolio', function (Request $request, $id) {
         ]);
     }
 
+    try {
+        NotificationService::notifyAdminPortfolioSubmitted((int) $id, (string) $user->nama, (string) $title);
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\Log::warning('Gagal notifikasi admin portfolio endpoint: ' . $e->getMessage());
+    }
+
     return response()->json([
         'success' => true,
         'message' => 'Portofolio berhasil ditambahkan',
@@ -1621,6 +1629,113 @@ Route::post('/invitations/{id}/accept', [CollaborationController::class, 'accept
 Route::post('/invitations/{id}/reject', [CollaborationController::class, 'rejectInvitation']);
 Route::post('/invitations/{id}/cancel', [CollaborationController::class, 'cancelInvitation']);
 Route::delete('/invitations/{id}', [CollaborationController::class, 'cancelInvitation']);
+
+// =========================================================================
+// SISTEM NOTIFIKASI TERPADU (LARAVEL WEB, FLUTTER MOBILE, ADMIN)
+// =========================================================================
+Route::get('/notifications', function (Request $request) {
+    $userId = (int) preg_replace('/\D/', '', (string) ($request->query('user_id') ?: $request->user()?->id ?: $request->header('X-User-Id')));
+    $isAdmin = filter_var($request->query('is_admin', false), FILTER_VALIDATE_BOOLEAN);
+
+    $query = Notification::query();
+
+    if ($isAdmin) {
+        $query->forAdmin();
+    } else {
+        if (!$userId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'user_id wajib disertakan untuk notifikasi mahasiswa.',
+            ], 422);
+        }
+        $query->forUser($userId);
+    }
+
+    $unreadCount = (clone $query)->unread()->count();
+
+    $notifications = $query->orderByDesc('waktu')->limit(100)->get();
+
+    $formatted = $notifications->map(function ($n) {
+        return [
+            'id' => (string) $n->id,
+            'user_id' => (string) $n->user_id,
+            'title' => (string) ($n->judul ?: 'Notifikasi'),
+            'body' => (string) ($n->pesan ?: ''),
+            'message' => (string) ($n->pesan ?: ''),
+            'type' => (string) $n->type,
+            'category' => (string) ($n->kategori ?: 'general'),
+            'is_read' => (bool) $n->is_read,
+            'status' => (string) $n->status,
+            'created_at' => $n->waktu ? \Carbon\Carbon::parse($n->waktu)->toIso8601String() : now()->toIso8601String(),
+            'time' => $n->time,
+            'data' => $n->data ?? [],
+            'is_admin' => (bool) $n->is_admin,
+        ];
+    });
+
+    return response()->json([
+        'success' => true,
+        'unread_count' => $unreadCount,
+        'data' => $formatted,
+    ]);
+});
+
+Route::get('/notifications/unread-count', function (Request $request) {
+    $userId = (int) preg_replace('/\D/', '', (string) ($request->query('user_id') ?: $request->user()?->id ?: $request->header('X-User-Id')));
+    $isAdmin = filter_var($request->query('is_admin', false), FILTER_VALIDATE_BOOLEAN);
+
+    $query = Notification::query();
+    if ($isAdmin) {
+        $query->forAdmin();
+    } else {
+        if (!$userId) {
+            return response()->json(['success' => false, 'unread_count' => 0], 422);
+        }
+        $query->forUser($userId);
+    }
+
+    $unreadCount = $query->unread()->count();
+
+    return response()->json([
+        'success' => true,
+        'unread_count' => $unreadCount,
+    ]);
+});
+
+Route::post('/notifications/{id}/read', function (Request $request, $id) {
+    $id = (int) preg_replace('/\D/', '', (string) $id);
+    $notif = Notification::find($id);
+
+    if (!$notif) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Notifikasi tidak ditemukan',
+        ], 404);
+    }
+
+    $notif->markAsRead();
+
+    // Hitung unread count terbaru untuk user/admin yang bersangkutan
+    $unreadCountQuery = Notification::query();
+    if ($notif->is_admin) {
+        $unreadCountQuery->forAdmin();
+    } else {
+        $unreadCountQuery->forUser($notif->user_id);
+    }
+    $unreadCount = $unreadCountQuery->unread()->count();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Notifikasi berhasil ditandai sebagai sudah dibaca',
+        'unread_count' => $unreadCount,
+        'data' => [
+            'id' => (string) $notif->id,
+            'is_read' => true,
+            'status' => 'sudah_dibaca',
+        ],
+    ]);
+});
+
 
 // =========================================================================
 // REKOMENDASI SAW (PROJECTS & CANDIDATES)

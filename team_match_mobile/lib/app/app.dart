@@ -45,6 +45,8 @@ import '../features/projects/domain/models/project_invitation.dart';
 import '../features/projects/presentation/screens/join_request_detail_screen.dart';
 import '../features/projects/presentation/screens/invitation_detail_screen.dart';
 import '../features/projects/data/repositories/api_project_repository.dart';
+import '../features/notifications/data/repositories/notification_repository.dart';
+import '../features/notifications/presentation/providers/notification_provider.dart';
 import 'presentation/main_shell.dart';
 import 'presentation/notifications_screen.dart';
 import 'router.dart';
@@ -124,6 +126,9 @@ class TeamMatchApp extends StatelessWidget {
           create: (_) => CompetitionProvider(
             competitionRepository: effectiveCompetitionRepo,
           ),
+        ),
+        ChangeNotifierProvider<NotificationProvider>(
+          create: (_) => NotificationProvider(),
         ),
       ],
       child: MaterialApp(

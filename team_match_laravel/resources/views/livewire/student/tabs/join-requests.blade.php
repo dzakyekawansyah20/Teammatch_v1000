@@ -3,7 +3,7 @@
     <div style="margin-bottom: 22px;">
         <div style="display: flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 700; font-size: 13px; margin-bottom: 4px;">
             <i data-lucide="users" style="width: 16px; height: 16px;"></i>
-            <span>Kolaborasi Tim PJBL</span>
+            <span>Kolaborasi Tim</span>
         </div>
         <h1 style="font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">
             Permintaan Bergabung
@@ -184,7 +184,7 @@
                         Belum Ada Lamaran Terkirim
                     </h3>
                     <p style="font-size: 13px; color: var(--color-text-secondary); max-width: 400px; margin: 0 auto 16px;">
-                        Jelajahi lowongan proyek PJBL menarik dan ajukan lamaran untuk posisi yang cocok dengan keahlian Anda.
+                        Jelajahi lowongan proyek menarik dan ajukan lamaran untuk posisi yang cocok dengan keahlian Anda.
                     </p>
                     <button wire:click="setTab('discovery')" class="btn btn-primary btn-sm">
                         <i data-lucide="compass" style="width: 15px; height: 15px;"></i>
@@ -197,7 +197,7 @@
                         <div class="tm-card tm-card-blue-stroke" style="padding: 20px; background-color: #FFFFFF;">
                             <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
                                 <div>
-                                    <span class="badge badge-sky" style="font-size: 10.5px; margin-bottom: 4px;">{{ $req->project->category ?? 'PJBL' }}</span>
+                                    <span class="badge badge-sky" style="font-size: 10.5px; margin-bottom: 4px;">{{ $req->project->category ?? 'Proyek' }}</span>
                                     <h4 style="font-size: 16px; font-weight: 800; color: var(--color-text-primary);">
                                         {{ $req->project->title ?? 'Proyek' }}
                                     </h4>

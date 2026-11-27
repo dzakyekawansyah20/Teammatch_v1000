@@ -112,7 +112,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
     'Custom':
 
-        'Atur bobot 5 kriteria SPK SAW secara manual dengan slider.',
+        'Atur bobot 5 kriteria secara manual dengan slider.',
 
   };
 
@@ -960,7 +960,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
           content: Text(
 
-            'Total bobot kriteria SAW harus 100% (Saat ini: ${(totalWeight * 100).round()}%).',
+            'Total bobot kriteria harus 100% (Saat ini: ${(totalWeight * 100).round()}%).',
 
           ),
 
@@ -1134,7 +1134,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
                 AppTextField(
 
-                  label: 'Judul Proyek PJBL',
+                  label: 'Judul Proyek',
 
                   hint: 'Contoh: Sistem Cerdas Pemantau Sampah IoT',
 
@@ -2398,7 +2398,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
                                     Text(
 
-                                      'Tentukan prioritas kriteria penilaian rekomendasi anggota tim (SPK SAW)',
+                                      'Tentukan prioritas kriteria penilaian rekomendasi anggota tim',
 
                                       style: TextStyle(
 

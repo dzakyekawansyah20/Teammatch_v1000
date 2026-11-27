@@ -12,6 +12,7 @@ import '../../features/projects/presentation/providers/invitation_provider.dart'
 import '../../features/projects/presentation/widgets/project_card.dart';
 import '../../features/competitions/presentation/providers/competition_provider.dart';
 import '../../features/recommendations/presentation/providers/recommendation_provider.dart';
+import '../../features/notifications/presentation/providers/notification_provider.dart';
 import '../router.dart';
 
 class MainShell extends StatefulWidget {
@@ -47,6 +48,7 @@ class _MainShellState extends State<MainShell> {
         studentId,
         forceRefresh: force,
       );
+      context.read<NotificationProvider>().refreshUnreadCount(studentId);
     }
   }
 
@@ -134,13 +136,11 @@ class _MainShellState extends State<MainShell> {
     final compProv = context.watch<CompetitionProvider>();
     final invProv = context.watch<InvitationProvider>();
     final recProv = context.watch<RecommendationProvider>();
+    final notifProv = context.watch<NotificationProvider>();
 
     final recommendedProjects = recProv.recommendedProjects;
 
-    final hasNotifications =
-        compProv.urgentCount > 0 ||
-        invProv.pendingCount > 0 ||
-        projectProv.incomingJoinRequests.isNotEmpty;
+    final hasNotifications = notifProv.unreadCount > 0;
 
     return RefreshIndicator(
       onRefresh: () async => _loadRecommendations(force: true),
@@ -191,7 +191,7 @@ class _MainShellState extends State<MainShell> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'TeamMatch PJBL',
+                              'TeamMatch',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -540,7 +540,7 @@ class _MainShellState extends State<MainShell> {
                                 SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Siapkan tim PJBL terbaikmu untuk ajang kompetisi nasional & universitas.',
+                                    'Siapkan tim terbaikmu untuk ajang kompetisi nasional & universitas.',
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       color: AppColors.textSecondary,
@@ -686,7 +686,7 @@ class _MainShellState extends State<MainShell> {
                       Text(
                         student != null
                             ? 'Disesuaikan dengan keahlian & profilmu'
-                            : 'Peluang kolaborasi proyek PJBL terbuka',
+                            : 'Peluang kolaborasi proyek terbuka',
                         style: const TextStyle(
                           fontSize: 11,
                           color: AppColors.textSecondary,

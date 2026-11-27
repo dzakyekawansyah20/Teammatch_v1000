@@ -17,7 +17,19 @@
     <div class="tm-card tm-card-blue-stroke" style="background-color: #FFFFFF; padding: 20px;">
         <div style="display: flex; flex-direction: column; gap: 14px;">
             @forelse($notifications as $notif)
-                <div style="display: flex; align-items: flex-start; gap: 14px; padding: 14px; border-radius: 12px; background-color: var(--color-surface-variant); border: 1px solid var(--color-border-subtle);">
+                @php
+                    $isUnread = !$notif->is_read;
+                @endphp
+                <div
+                    wire:click="markNotificationAsRead({{ $notif->id }})"
+                    style="display: flex; align-items: flex-start; gap: 14px; padding: 14px; border-radius: 12px; background-color: {{ $isUnread ? '#F0F9FF' : 'var(--color-surface-variant)' }}; border: 1.5px solid {{ $isUnread ? '#BAE6FD' : 'var(--color-border-subtle)' }}; cursor: pointer; transition: all 0.2s ease; position: relative;"
+                    onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.05)'"
+                    onmouseout="this.style.transform='none'; this.style.boxShadow='none'"
+                >
+                    @if($isUnread)
+                        <span style="position: absolute; top: 14px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background-color: #0284C7;" title="Belum dibaca"></span>
+                    @endif
+
                     <div
                         style="width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background-color: {{ $notif->type === 'success' ? '#DCFCE7' : ($notif->type === 'warning' ? '#FEF3C7' : '#EFF6FF') }}; color: {{ $notif->type === 'success' ? '#166534' : ($notif->type === 'warning' ? '#92400E' : 'var(--color-primary)') }};"
                     >
@@ -26,13 +38,13 @@
                         @elseif($notif->type === 'warning')
                             <i data-lucide="alert-triangle" style="width: 20px; height: 20px;"></i>
                         @else
-                            <i data-lucide="info" style="width: 20px; height: 20px;"></i>
+                            <i data-lucide="bell" style="width: 20px; height: 20px;"></i>
                         @endif
                     </div>
 
-                    <div style="flex: 1;">
+                    <div style="flex: 1; padding-right: 14px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px;">
-                            <h4 style="font-size: 14px; font-weight: 800; color: var(--color-text-primary);">
+                            <h4 style="font-size: 14px; font-weight: {{ $isUnread ? '800' : '700' }}; color: var(--color-text-primary);">
                                 {{ $notif->action }}
                             </h4>
                             <span style="font-size: 11px; color: var(--color-text-muted);">

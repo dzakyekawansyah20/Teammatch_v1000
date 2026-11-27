@@ -370,7 +370,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
                           const Text(
 
-                            'Target Proyek PJBL',
+                            'Target Proyek',
 
                             style: TextStyle(
 
@@ -438,7 +438,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
                   Text(
 
-                    _currentProject?.title ?? 'Proyek PJBL',
+                    _currentProject?.title ?? 'Proyek',
 
                     key: const Key('recommendations_project_title'),
 

@@ -79,7 +79,7 @@ export const ProjectsView: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: 900, color: 'var(--color-text-primary)', letterSpacing: '-0.3px' }}>
-            Manajemen & Moderasi Proyek PJBL
+            Manajemen & Moderasi Proyek
           </h2>
           <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
             Kelola lowongan proyek mahasiswa, validasi pamflet/poster, dan intervensi anggota.

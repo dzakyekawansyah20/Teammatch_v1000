@@ -3,7 +3,7 @@
     <div style="margin-bottom: 20px;">
         <div style="display: flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 700; font-size: 13px; margin-bottom: 4px;">
             <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
-            <span>Sistem Pendukung Keputusan (SPK) SAW</span>
+            <span>Rekomendasi Tim</span>
         </div>
         <h1 style="font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">
             Rekomendasi Rekan Tim Terbimbing Algoritma
@@ -23,7 +23,7 @@
                 Belum Memiliki Proyek Inisiasi
             </h3>
             <p style="font-size: 13.5px; color: var(--color-text-secondary); max-width: 480px; margin: 0 auto 20px; line-height: 1.55;">
-                Sistem Pendukung Keputusan (SPK) SAW merekomendasikan rekan tim terbaik berdasarkan kriteria dan kebutuhan proyek yang Anda buat. Silakan buat proyek baru terlebih dahulu untuk melihat rekomendasi anggota berbasis algoritma SAW.
+                Sistem merekomendasikan rekan tim terbaik berdasarkan kriteria dan kebutuhan proyek yang Anda buat. Silakan buat proyek baru terlebih dahulu untuk melihat rekomendasi anggota.
             </p>
             <button
                 type="button"
@@ -66,7 +66,7 @@
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: #FFFFFF; padding: 12px 18px; border-radius: 16px; border: 1.5px solid #BFDBFE; margin-bottom: 20px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <i data-lucide="sparkles" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
-                <span style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary);">Preset Bobot Kriteria SAW:</span>
+                <span style="font-size: 12.5px; font-weight: 800; color: var(--color-text-primary);">Preset Bobot Kriteria:</span>
             </div>
             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <button
@@ -128,7 +128,7 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
-                        <span style="font-size: 13px; font-weight: 800; color: var(--color-text-primary);">Atur Bobot Kriteria SAW (Custom Manual)</span>
+                        <span style="font-size: 13px; font-weight: 800; color: var(--color-text-primary);">Atur Bobot Kriteria (Custom Manual)</span>
                     </div>
                     <span style="padding: 4px 10px; font-size: 11px; font-weight: 800; border-radius: 999px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;">
                         Total Bobot: {{ $totalCustomPct }}%

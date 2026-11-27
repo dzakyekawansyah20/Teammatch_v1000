@@ -3,7 +3,7 @@
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
         <div>
             <h2 style="font-size: 20px; font-weight: 900; color: var(--color-text-primary); letter-spacing: -0.3px;">
-                Basis Data Mahasiswa PJBL
+                Basis Data Mahasiswa
             </h2>
             <p style="font-size: 12.5px; color: var(--color-text-secondary); margin-top: 2px;">
                 Daftar mahasiswa terdaftar, indeks prestasi, status tim, dan sinkronisasi SIAKAD.
@@ -44,7 +44,7 @@
                     <th>Program Studi</th>
                     <th>IPK</th>
                     <th>Keahlian Utama</th>
-                    <th>Status Tim PJBL</th>
+                    <th>Status Tim</th>
                     <th style="text-align: right;">Aksi</th>
                 </tr>
             </thead>

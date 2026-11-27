@@ -44,17 +44,12 @@
         >
             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <span class="badge {{ $categoryBadgeClass }}">
-                    {{ $project->category ?: 'PJBL' }}
+                    {{ $project->category ?: 'Proyek' }}
                 </span>
                 @if(isset($project->match_percentage))
                     <span class="badge badge-sky" style="font-weight: 800; font-size: 11px; background: #DBEAFE; color: #1D4ED8; border: 1px solid #93C5FD;">
                         <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
                         <span>{{ $project->match_percentage }}% Cocok</span>
-                    </span>
-                @endif
-                @if(isset($project->saw_score))
-                    <span class="badge" style="font-weight: 700; font-size: 11px; background-color: #F8FAFC; color: #1E3A8A; border: 1px solid #CBD5E1;">
-                        Skor SAW: {{ number_format($project->saw_score, 2) }}
                     </span>
                 @endif
             </div>

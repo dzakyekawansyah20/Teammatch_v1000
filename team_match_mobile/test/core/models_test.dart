@@ -6,7 +6,7 @@ import 'package:team_match_mobile/features/profile/domain/models/student_profile
 import 'package:team_match_mobile/features/projects/domain/models/join_request.dart';
 import 'package:team_match_mobile/features/projects/domain/models/project.dart';
 import 'package:team_match_mobile/features/recommendations/domain/models/recommendation.dart';
-import 'package:team_match_mobile/features/settings/domain/models/notification_mock.dart';
+import 'package:team_match_mobile/app/models/notification_mock.dart';
 
 void main() {
   group('Models JSON Serialization Tests', () {

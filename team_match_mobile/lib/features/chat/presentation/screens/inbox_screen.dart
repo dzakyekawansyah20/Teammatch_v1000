@@ -422,7 +422,7 @@ class _InboxScreenState extends State<InboxScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Diskusi langsung antar mahasiswa untuk kolaborasi tim proyek PJBL.',
+                    'Diskusi langsung antar mahasiswa untuk kolaborasi tim proyek.',
                     style: TextStyle(
                       fontSize: 11,
                       color: AppColors.textPrimary,
@@ -573,9 +573,9 @@ class _InboxScreenState extends State<InboxScreen> {
                       profileProv.allProfiles,
                     );
                     final displayName = conv.isGroup
-                        ? (conv.groupName ?? 'Grup Tim PJBL')
+                        ? (conv.groupName ?? 'Grup Tim')
                         : (partner?.fullName ??
-                              (conv.groupName ?? 'Mahasiswa PJBL Demo'));
+                              (conv.groupName ?? 'Mahasiswa'));
                     final lastMsg = conv.lastMessage;
                     final isSentByMe = lastMsg?.senderId == currentUserId;
 

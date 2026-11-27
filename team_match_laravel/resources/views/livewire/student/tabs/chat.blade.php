@@ -36,7 +36,7 @@
             Pesan Chat Mahasiswa
         </h1>
         <p style="font-size: 13.5px; color: var(--color-text-secondary); margin-top: 2px;">
-            Diskusikan pembagian role, kesiapan jadwal, dan teknis proyek PJBL langsung dengan calon rekan tim.
+            Diskusikan pembagian role, kesiapan jadwal, dan teknis proyek langsung dengan calon rekan tim.
         </p>
     </div>
 

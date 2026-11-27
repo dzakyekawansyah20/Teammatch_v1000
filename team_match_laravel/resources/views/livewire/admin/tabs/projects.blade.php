@@ -3,7 +3,7 @@
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
         <div>
             <h2 style="font-size: 20px; font-weight: 900; color: var(--color-text-primary); letter-spacing: -0.3px;">
-                Manajemen & Moderasi Proyek PJBL
+                Manajemen & Moderasi Proyek
             </h2>
             <p style="font-size: 12.5px; color: var(--color-text-secondary); margin-top: 2px;">
                 Kelola lowongan proyek mahasiswa, validasi pamflet/poster, dan intervensi anggota.

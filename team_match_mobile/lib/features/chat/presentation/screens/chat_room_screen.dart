@@ -190,7 +190,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final chatProv = context.read<ChatProvider>();
     final sampleReplies = [
       'Halo! Terima kasih sudah menghubungi saya. Saya sangat tertarik untuk bergabung di proyek ini!',
-      'Siap, jadwal saya cukup fleksibel di akhir pekan dan sore hari untuk sprint meeting PJBL.',
+      'Siap, jadwal saya cukup fleksibel di akhir pekan dan sore hari untuk sprint meeting.',
       'Boleh banget, link portofolio GitHub & Figma saya sudah terlampir di profil!',
     ];
     final reply = sampleReplies[DateTime.now().second % sampleReplies.length];
@@ -307,7 +307,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           ? '${activeConv?.participantIds.length ?? 0} Anggota Tim Proyek'
                           : (partner != null
                                 ? partner.studyProgram
-                                : 'Mahasiswa PJBL'),
+                                : 'Mahasiswa'),
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textMuted,

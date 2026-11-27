@@ -13,7 +13,7 @@
         'notifications' => ['title' => 'Pusat Notifikasi', 'breadcrumb' => 'Akun / Notifikasi'],
     ];
     $currentInfo = $pageTitles[$activeTab] ?? ['title' => 'Portal Mahasiswa', 'breadcrumb' => 'TeamMatch'];
-    $totalNotifs = $urgentCompCount + $pendingInvitationCount + $incomingJoinRequestCount;
+    $unreadNotifs = $unreadNotificationCount ?? 0;
 @endphp
 
 <header
@@ -66,16 +66,18 @@
             style="position: relative; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--color-border); background: #FFFFFF;"
         >
             <i data-lucide="bell" style="width: 17px; height: 17px; color: var(--color-text-secondary);"></i>
-            @if($totalNotifs > 0)
-                <span style="position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background-color: var(--color-warning);"></span>
+            @if($unreadNotifs > 0)
+                <span style="position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background-color: #EF4444; color: #FFFFFF; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">
+                    {{ $unreadNotifs > 99 ? '99+' : $unreadNotifs }}
+                </span>
             @endif
         </button>
 
-        <!-- Current Student Avatar Pill (Opens Settings / Switcher) -->
+        <!-- Current Student Avatar Pill (Opens Profile) -->
         <div
-            wire:click="setTab('settings')"
+            wire:click="setTab('profile')"
             style="display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--color-border); cursor: pointer;"
-            title="Pengaturan akun"
+            title="Profil akun"
         >
             <img
                 src="{{ $currentStudent->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' }}"

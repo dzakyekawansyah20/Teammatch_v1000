@@ -200,7 +200,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <FolderKanban size={18} />
-              <span>Proyek PJBL & Moderasi</span>
+              <span>Proyek & Moderasi</span>
             </div>
             {pendingCount > 0 && (
               <span className="badge badge-warning" style={{ fontSize: '10.5px', padding: '2px 7px' }}>
@@ -335,7 +335,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 Dr. Hendra, M.T.
               </div>
               <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                Koordinator PJBL Kampus
+                Koordinator Kampus
               </div>
             </div>
 

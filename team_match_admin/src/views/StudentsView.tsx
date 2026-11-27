@@ -101,7 +101,7 @@ export const StudentsView: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: 900, color: 'var(--color-text-primary)', letterSpacing: '-0.3px' }}>
-            Basis Data Mahasiswa PJBL
+            Basis Data Mahasiswa
           </h2>
           <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
             Daftar mahasiswa terdaftar, indeks prestasi, status tim, dan sinkronisasi SIAKAD.
@@ -252,7 +252,7 @@ export const StudentsView: React.FC = () => {
               <th>IPK</th>
               <th>Keahlian Utama</th>
               <th>Portofolio & Verifikasi</th>
-              <th>Status Tim PJBL</th>
+              <th>Status Tim</th>
               <th style={{ textAlign: 'right' }}>Aksi</th>
             </tr>
           </thead>

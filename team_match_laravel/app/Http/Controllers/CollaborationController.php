@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\JoinRequest;
 use App\Models\ProjectMember;
 use App\Services\SawCalculationService;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 
 class CollaborationController extends Controller
@@ -274,6 +275,14 @@ class CollaborationController extends Controller
 
         $joinReq->load(['project', 'student.user', 'student.profile']);
 
+        // Kirim notifikasi sistem
+        try {
+            NotificationService::notifyJoinRequestReceived($joinReq);
+            NotificationService::notifyJoinRequestSent($joinReq);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi join request: ' . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Permintaan bergabung berhasil diajukan',
@@ -312,6 +321,12 @@ class CollaborationController extends Controller
         $team->jumlah_anggota = $acceptedCount;
         $team->save();
 
+        try {
+            NotificationService::notifyJoinRequestStatusUpdated($req, 'diterima');
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi accept join: ' . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Permintaan bergabung berhasil diterima',
@@ -332,6 +347,12 @@ class CollaborationController extends Controller
         $req->status = 'ditolak';
         $req->deskripsi = trim(($req->deskripsi ? $req->deskripsi . "\n\n" : '') . 'Catatan: ' . $note);
         $req->save();
+
+        try {
+            NotificationService::notifyJoinRequestStatusUpdated($req, 'ditolak', $note);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi reject join: ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,
@@ -477,6 +498,13 @@ class CollaborationController extends Controller
 
         $inv->load(['project.owner', 'student.user', 'student.profile']);
 
+        try {
+            NotificationService::notifyInvitationReceived($inv);
+            NotificationService::notifyInvitationSent($inv);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi invite: ' . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Undangan berhasil dikirimkan',
@@ -529,6 +557,12 @@ class CollaborationController extends Controller
 
         $inv->refresh();
 
+        try {
+            NotificationService::notifyInvitationStatusUpdated($inv, 'diterima');
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi accept invite: ' . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Undangan berhasil diterima. Anda telah bergabung ke tim proyek.',
@@ -551,6 +585,12 @@ class CollaborationController extends Controller
         $inv->status = 'ditolak';
         $inv->deskripsi = trim(($inv->deskripsi ? $inv->deskripsi . "\n\n" : '') . 'Alasan penolakan: ' . $reason);
         $inv->save();
+
+        try {
+            NotificationService::notifyInvitationStatusUpdated($inv, 'ditolak', $reason);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim notifikasi reject invite: ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,

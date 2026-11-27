@@ -13,7 +13,7 @@
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
         <div>
             <h2 style="font-size: 20px; font-weight: 900; color: var(--color-text-primary); letter-spacing: -0.3px;">
-                Laporan Evaluasi & Capaian IKU PJBL
+                Laporan Evaluasi & Capaian IKU
             </h2>
             <p style="font-size: 12.5px; color: var(--color-text-secondary); margin-top: 2px;">
                 Rekapitulasi ketercapaian Indikator Kinerja Utama (IKU 2 & 7) mata kuliah berbasis proyek.
@@ -51,13 +51,13 @@
                 {{ $studentParticipationRate }}%
             </div>
             <p style="font-size: 11.5px; color: var(--color-text-secondary); margin-top: 4px;">
-                {{ $assignedStudents }} dari {{ $totalStudents }} Mahasiswa memiliki tim PJBL
+                {{ $assignedStudents }} dari {{ $totalStudents }} Mahasiswa memiliki tim
             </p>
         </div>
 
         <div class="tm-card" style="padding: 20px;">
             <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--color-text-muted);">
-                IKU 7: Kelas Kolaboratif & Partisipatif (PJBL)
+                IKU 7: Kelas Kolaboratif & Partisipatif
             </span>
             <div style="font-size: 26px; font-weight: 900; color: var(--color-success); margin-top: 6px;">
                 {{ $totalTeams }} Kelompok
@@ -74,7 +74,7 @@
             <thead>
                 <tr>
                     <th>Kode Proyek</th>
-                    <th>Judul Proyek PJBL</th>
+                    <th>Judul Proyek</th>
                     <th>Inisiator / Ketua</th>
                     <th>Prodi</th>
                     <th>Keterisian Anggota</th>

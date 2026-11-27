@@ -118,29 +118,10 @@ export const PortfolioVerificationView: React.FC = () => {
                 Verifikasi Portofolio & Sertifikat Mahasiswa
               </h2>
               <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>
-                Validasi keaslian dokumen sertifikat lomba dan kompetensi mahasiswa untuk kalkulasi kriteria SPK SAW C5
+                Validasi keaslian dokumen sertifikat lomba dan kompetensi mahasiswa untuk verifikasi portofolio
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Global info pill */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 14px',
-            backgroundColor: '#EFF6FF',
-            borderRadius: '12px',
-            border: '1px solid #BFDBFE',
-            fontSize: '12px',
-            color: '#1E40AF',
-            fontWeight: 600,
-          }}
-        >
-          <Sparkles size={15} color="#2563EB" />
-          <span>Sertifikat ACC otomatis mendongkrak bobot SAW C5 (1.00)</span>
         </div>
       </div>
 
@@ -739,7 +720,7 @@ export const PortfolioVerificationView: React.FC = () => {
                       >
                         <CheckCircle2 size={14} color="#059669" />
                         <span style={{ fontSize: '11.5px', color: '#047857', fontWeight: 600 }}>
-                          Disetujui Dosen Pembina PJBL • SAW C5 Max (1.00)
+                          Disetujui Dosen Pembina • Terverifikasi
                         </span>
                       </div>
                     )}

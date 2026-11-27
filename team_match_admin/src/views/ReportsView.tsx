@@ -11,7 +11,7 @@ export const ReportsView: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: 900, color: 'var(--color-text-primary)', letterSpacing: '-0.3px' }}>
-            Laporan Rekapitulasi PJBL & IKU Kampus
+            Laporan Rekapitulasi & IKU Kampus
           </h2>
           <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
             Ekspor rekapitulasi data partisipasi proyek untuk kebutuhan akreditasi dan IKU Perguruan Tinggi.
@@ -78,7 +78,7 @@ export const ReportsView: React.FC = () => {
             />
             <div>
               <h3 style={{ fontSize: '15px', fontWeight: 900, color: 'var(--color-text-primary)', letterSpacing: '-0.2px' }}>
-                REKAPITULASI PELAKSANAAN PROYEK BERBASIS PEMBELAJARAN (PJBL)
+                REKAPITULASI PELAKSANAAN PROYEK BERBASIS PEMBELAJARAN
               </h3>
               <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
                 Semester Ganjil Tahun Akademik 2026/2027 — Platform TeamMatch
@@ -88,7 +88,7 @@ export const ReportsView: React.FC = () => {
 
           <div style={{ textAlign: 'right', fontSize: '11.5px', color: 'var(--color-text-muted)' }}>
             <p>Tanggal Cetak: <strong style={{ color: 'var(--color-text-primary)' }}>15 November 2026</strong></p>
-            <p>Pengelola: Unit Koordinator PJBL</p>
+            <p>Pengelola: Unit Koordinator</p>
           </div>
         </div>
 
@@ -129,7 +129,7 @@ export const ReportsView: React.FC = () => {
           <div style={{ textAlign: 'center', width: '240px', display: 'flex', flexDirection: 'column', gap: '50px' }}>
             <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)' }}>
               Mengetahui,<br />
-              <strong style={{ color: 'var(--color-text-primary)' }}>Koordinator PJBL Kampus</strong>
+              <strong style={{ color: 'var(--color-text-primary)' }}>Koordinator Kampus</strong>
             </p>
             <div>
               <p style={{ fontSize: '13.5px', fontWeight: 800, textDecoration: 'underline', color: 'var(--color-text-primary)' }}>

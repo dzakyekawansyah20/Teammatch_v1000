@@ -14,6 +14,8 @@ import '../../features/projects/domain/models/join_request.dart';
 import '../../features/projects/domain/models/project_invitation.dart';
 import '../../features/projects/presentation/providers/invitation_provider.dart';
 import '../../features/projects/presentation/providers/project_provider.dart';
+import '../../features/notifications/domain/models/app_notification.dart';
+import '../../features/notifications/presentation/providers/notification_provider.dart';
 import '../router.dart';
 
 enum NotificationCategoryFilter {
@@ -32,6 +34,7 @@ class UnifiedNotificationItem {
   final ProjectInvitation? invitation;
   final JoinRequest? joinRequest;
   final Competition? competition;
+  final AppNotification? apiNotification;
 
   UnifiedNotificationItem({
     required this.id,
@@ -40,6 +43,7 @@ class UnifiedNotificationItem {
     this.invitation,
     this.joinRequest,
     this.competition,
+    this.apiNotification,
   });
 }
 
@@ -70,6 +74,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     context.read<InvitationProvider>().fetchInvitations(studentId);
     context.read<ProjectProvider>().fetchIncomingJoinRequests(studentId);
     context.read<CompetitionProvider>().loadCompetitions();
+    context.read<NotificationProvider>().fetchNotifications(studentId);
   }
 
   @override
@@ -78,41 +83,64 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final invProv = context.watch<InvitationProvider>();
     final projectProv = context.watch<ProjectProvider>();
     final profileProv = context.watch<ProfileProvider>();
+    final notifProv = context.watch<NotificationProvider>();
 
     // Build unified list of all notifications sorted by time descending
     final List<UnifiedNotificationItem> allItems = [];
 
-    for (final inv in invProv.invitations) {
-      allItems.add(
-        UnifiedNotificationItem(
-          id: 'inv_${inv.id}',
-          type: NotificationItemType.invitation,
-          timestamp: inv.createdAt,
-          invitation: inv,
-        ),
-      );
-    }
+    // Prioritaskan notifikasi dari backend Laravel jika ada
+    if (notifProv.notifications.isNotEmpty) {
+      for (final n in notifProv.notifications) {
+        NotificationItemType itemType = NotificationItemType.competitionReminder;
+        if (n.category == 'invitation') {
+          itemType = NotificationItemType.invitation;
+        } else if (n.category == 'join_request') {
+          itemType = NotificationItemType.joinRequest;
+        }
 
-    for (final req in projectProv.incomingJoinRequests) {
-      allItems.add(
-        UnifiedNotificationItem(
-          id: 'req_${req.id}',
-          type: NotificationItemType.joinRequest,
-          timestamp: req.createdAt,
-          joinRequest: req,
-        ),
-      );
-    }
+        allItems.add(
+          UnifiedNotificationItem(
+            id: n.id,
+            type: itemType,
+            timestamp: n.createdAt,
+            apiNotification: n,
+          ),
+        );
+      }
+    } else {
+      // Fallback ke local provider items jika belum terhubung / test
+      for (final inv in invProv.invitations) {
+        allItems.add(
+          UnifiedNotificationItem(
+            id: 'inv_${inv.id}',
+            type: NotificationItemType.invitation,
+            timestamp: inv.createdAt,
+            invitation: inv,
+          ),
+        );
+      }
 
-    for (final comp in compProv.allCompetitions.where((c) => c.isReminderSet)) {
-      allItems.add(
-        UnifiedNotificationItem(
-          id: 'comp_${comp.id}',
-          type: NotificationItemType.competitionReminder,
-          timestamp: comp.registrationDeadline,
-          competition: comp,
-        ),
-      );
+      for (final req in projectProv.incomingJoinRequests) {
+        allItems.add(
+          UnifiedNotificationItem(
+            id: 'req_${req.id}',
+            type: NotificationItemType.joinRequest,
+            timestamp: req.createdAt,
+            joinRequest: req,
+          ),
+        );
+      }
+
+      for (final comp in compProv.allCompetitions.where((c) => c.isReminderSet)) {
+        allItems.add(
+          UnifiedNotificationItem(
+            id: 'comp_${comp.id}',
+            type: NotificationItemType.competitionReminder,
+            timestamp: comp.registrationDeadline,
+            competition: comp,
+          ),
+        );
+      }
     }
 
     // Urutkan berdasarkan waktu terbaru
@@ -310,6 +338,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         itemCount: displayedItems.length,
                         itemBuilder: (context, index) {
                           final item = displayedItems[index];
+                          if (item.apiNotification != null) {
+                            return _buildApiNotificationCard(
+                              context,
+                              item.apiNotification!,
+                              notifProv,
+                            );
+                          }
                           switch (item.type) {
                             case NotificationItemType.invitation:
                               return _buildInvitationCard(
@@ -461,6 +496,145 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               'Semua kabar terbaru terkait undangan proyek, permohonan pelamar, dan pengingat lomba akan dihimpun di sini.',
         );
     }
+  }
+
+  Widget _buildApiNotificationCard(
+    BuildContext context,
+    AppNotification notif,
+    NotificationProvider notifProv,
+  ) {
+    final isUnread = !notif.isRead;
+    final isSuccess = notif.type == 'success';
+    final isWarning = notif.type == 'warning';
+
+    return GestureDetector(
+      onTap: () {
+        if (isUnread) {
+          notifProv.markAsRead(notif.id);
+        }
+
+        // Navigasi berdasarkan target
+        final target = notif.data['target_tab']?.toString();
+        if (target == 'invitations' || notif.category == 'invitation') {
+          Navigator.of(context).pushNamed(AppRoutes.invitations);
+        } else if (target == 'join-requests' || notif.category == 'join_request') {
+          Navigator.of(context).pushNamed(AppRoutes.joinRequests);
+        } else if (target == 'competitions' || notif.category == 'competition') {
+          Navigator.of(context).pushNamed(AppRoutes.competitions);
+        }
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: isUnread ? const Color(0xFFF0F9FF) : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isUnread ? const Color(0xFF60A5FA) : const Color(0xFFE2E8F0),
+            width: isUnread ? 1.5 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(isUnread ? 8 : 4),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isUnread)
+              Container(
+                height: 3,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF2563EB), Color(0xFF60A5FA)],
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: isSuccess
+                          ? const Color(0xFFDCFCE7)
+                          : (isWarning ? const Color(0xFFFEF3C7) : const Color(0xFFEFF6FF)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isSuccess
+                          ? Icons.check_circle_outline_rounded
+                          : (isWarning ? Icons.warning_amber_rounded : Icons.notifications_active_rounded),
+                      color: isSuccess
+                          ? const Color(0xFF16A34A)
+                          : (isWarning ? const Color(0xFFD97706) : AppColors.primary),
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                notif.title,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: isUnread ? FontWeight.w800 : FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (isUnread) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF2563EB),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          notif.message,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: isUnread ? AppColors.textPrimary : AppColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          DateFormatter.formatRelative(notif.createdAt),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildInvitationCard(

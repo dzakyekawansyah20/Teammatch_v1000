@@ -17,6 +17,7 @@ use App\Models\Profile;
 use App\Models\StudentBookmark;
 use App\Jobs\SendInvitationNotificationJob;
 use App\Services\SawCalculationService;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -354,7 +355,7 @@ class StudentPortal extends Component
             return;
         }
 
-        JoinRequest::create([
+        $joinReq = JoinRequest::create([
             'proyek_id' => $projectId,
             'user_id' => $this->currentStudentId,
             'jenis_pengajuan' => $this->applyRole ?: 'Anggota Tim',
@@ -362,6 +363,14 @@ class StudentPortal extends Component
             'tanggal' => now(),
             'status' => 'menunggu',
         ]);
+
+        $joinReq->load(['project', 'student.user', 'student.profile']);
+        try {
+            NotificationService::notifyJoinRequestReceived($joinReq);
+            NotificationService::notifyJoinRequestSent($joinReq);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal notifikasi web join request: ' . $e->getMessage());
+        }
 
         $this->showToast('Lamaran bergabung berhasil dikirimkan ke Ketua Proyek!');
         $this->closeAllModals();
@@ -397,6 +406,12 @@ class StudentPortal extends Component
             $team->jumlah_anggota = $acceptedCount;
             $team->save();
 
+            try {
+                NotificationService::notifyJoinRequestStatusUpdated($req, 'diterima');
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Gagal notifikasi web accept join: ' . $e->getMessage());
+            }
+
             $this->showToast("Lamaran {$req->student?->name} diterima dan resmi bergabung ke tim!");
         }
     }
@@ -416,6 +431,14 @@ class StudentPortal extends Component
                     'status' => 'ditolak',
                     'deskripsi' => trim(($req->deskripsi ? $req->deskripsi . "\n\n" : '') . 'Catatan: ' . $this->rejectJoinReqReason),
                 ]);
+
+                try {
+                    $req->load(['project', 'student.user', 'student.profile']);
+                    NotificationService::notifyJoinRequestStatusUpdated($req, 'ditolak', $this->rejectJoinReqReason);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal notifikasi web reject join: ' . $e->getMessage());
+                }
+
                 $this->showToast("Permintaan bergabung ditolak.");
             }
         }
@@ -513,7 +536,7 @@ class StudentPortal extends Component
             return;
         }
 
-        JoinRequest::create([
+        $inv = JoinRequest::create([
             'proyek_id' => $project->id,
             'user_id' => $this->inviteCandidateTargetId,
             'jenis_pengajuan' => 'undangan',
@@ -521,6 +544,14 @@ class StudentPortal extends Component
             'tanggal' => now(),
             'status' => 'menunggu',
         ]);
+
+        $inv->load(['project.owner', 'student.user', 'student.profile']);
+        try {
+            NotificationService::notifyInvitationReceived($inv);
+            NotificationService::notifyInvitationSent($inv);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal notifikasi web invite: ' . $e->getMessage());
+        }
 
         Cache::increment("saw_project_ver_{$project->id}");
 
@@ -567,6 +598,13 @@ class StudentPortal extends Component
                 $team->save();
             });
 
+            try {
+                $inv->load(['project.owner', 'student.user', 'student.profile']);
+                NotificationService::notifyInvitationStatusUpdated($inv, 'diterima');
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Gagal notifikasi web accept invite: ' . $e->getMessage());
+            }
+
             $this->showToast("Undangan untuk '{$inv->project->title}' berhasil diterima! Anda telah bergabung ke tim.");
         }
     }
@@ -586,10 +624,32 @@ class StudentPortal extends Component
                     'status' => 'ditolak',
                     'deskripsi' => trim(($inv->deskripsi ? $inv->deskripsi . "\n\n" : '') . 'Alasan penolakan: ' . $this->declineInvReason),
                 ]);
+
+                try {
+                    $inv->load(['project.owner', 'student.user', 'student.profile']);
+                    NotificationService::notifyInvitationStatusUpdated($inv, 'ditolak', $this->declineInvReason);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal notifikasi web reject invite: ' . $e->getMessage());
+                }
+
                 $this->showToast("Tawaran undangan proyek telah ditolak.");
             }
             $this->declineInvModalId = null;
             $this->closeAllModals();
+        }
+    }
+
+    public function markNotificationAsRead(int|string $notificationId)
+    {
+        $notif = Notification::find($notificationId);
+        if ($notif && (int) $notif->user_id === (int) $this->currentStudentId) {
+            $notif->markAsRead();
+
+            // Jika ada target tab di data, arahkan ke tab tersebut
+            $targetTab = $notif->data['target_tab'] ?? null;
+            if ($targetTab && in_array($targetTab, ['join-requests', 'invitations', 'my-projects', 'competitions', 'chat', 'recommendations', 'discovery', 'home'])) {
+                $this->setTab($targetTab);
+            }
         }
     }
 
@@ -1070,6 +1130,12 @@ class StudentPortal extends Component
                     'jumlah_anggota' => 0,
                     'status' => 'aktif',
                 ]);
+
+                try {
+                    NotificationService::notifyAdminProjectCreated($project);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal notifikasi admin project created: ' . $e->getMessage());
+                }
             });
 
             $this->showToast("Proyek baru '{$this->formTitle}' berhasil diinisiasi!");
@@ -1386,6 +1452,16 @@ class StudentPortal extends Component
             });
 
             Cache::increment('saw_global_ver');
+
+            // Notifikasi ke Admin jika ada portofolio baru yang diunggah
+            if ($this->editPortfolioFile || !empty(trim($this->editPortfolioLink))) {
+                try {
+                    $itemTitle = $this->editPortfolioTitle ?: ($this->editPortfolioFile ? $this->editPortfolioFile->getClientOriginalName() : 'Tautan Portofolio');
+                    NotificationService::notifyAdminPortfolioSubmitted((int) $curr->id, (string) $curr->name, (string) $itemTitle);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal notifikasi admin portfolio: ' . $e->getMessage());
+                }
+            }
 
             // 5. Hapus avatar lama hanya jika berhasil disimpan dan berbeda
             if ($newAvatarRelativePath !== null && !empty($oldAvatar) && !str_starts_with($oldAvatar, 'http') && str_contains($oldAvatar, 'uploads/avatars/')) {
@@ -1896,8 +1972,12 @@ class StudentPortal extends Component
 
         $urgentCompCount = 0;
         $unreadMessageCount = 0;
+        $unreadNotificationCount = $studentId
+            ? Notification::forUser($studentId)->unread()->count()
+            : 0;
+
         $notifications = $studentId
-            ? Notification::where('user_id', $studentId)->orderByDesc('waktu')->take(10)->get()
+            ? Notification::forUser($studentId)->orderByDesc('waktu')->take(50)->get()
             : collect();
 
         return view('livewire.student.student-portal', [
@@ -1929,6 +2009,7 @@ class StudentPortal extends Component
             'incomingJoinRequestCount' => $incomingJoinRequestCount,
             'urgentCompCount' => $urgentCompCount,
             'unreadMessageCount' => $unreadMessageCount,
+            'unreadNotificationCount' => $unreadNotificationCount,
             'notifications' => $notifications,
         ]);
     }

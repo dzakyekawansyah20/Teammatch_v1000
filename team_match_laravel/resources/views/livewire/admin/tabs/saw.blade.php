@@ -98,7 +98,7 @@
                 ['key' => 'interest_match', 'code' => 'C2', 'name' => 'Kecocokan Minat & Topik', 'desc' => 'Kecocokan topik proyek dengan minat mahasiswa.'],
                 ['key' => 'study_program_match', 'code' => 'C3', 'name' => 'Kesesuaian Program Studi', 'desc' => 'Relevansi prodi mahasiswa terhadap target disiplin ilmu.'],
                 ['key' => 'availability', 'code' => 'C4', 'name' => 'Ketersediaan Waktu (Komitmen)', 'desc' => 'Tersedia (1.0), Terbatas (0.6), Sibuk (0.2).'],
-                ['key' => 'experience', 'code' => 'C5', 'name' => 'Pengalaman & Portofolio', 'desc' => 'Jumlah proyek PJBL yang pernah diselesaikan sebelumnya.'],
+                ['key' => 'experience', 'code' => 'C5', 'name' => 'Pengalaman & Portofolio', 'desc' => 'Jumlah proyek yang pernah diselesaikan sebelumnya.'],
                 ['key' => 'gpa', 'code' => 'C6', 'name' => 'Indeks Prestasi Kumulatif (IPK)', 'desc' => 'Skor IPK dinormalisasi terhadap skala 4.00.'],
             ];
         @endphp

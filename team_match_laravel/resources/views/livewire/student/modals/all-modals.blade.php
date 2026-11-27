@@ -203,7 +203,7 @@
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
                 <div>
                     <h3 style="font-size: 18px; font-weight: 900; color: var(--color-text-primary);">
-                        {{ $editingProjectId ? 'Edit Informasi Proyek PJBL' : 'Inisiasi Lowongan Proyek PJBL Baru' }}
+                        {{ $editingProjectId ? 'Edit Informasi Proyek' : 'Inisiasi Lowongan Proyek Baru' }}
                     </h3>
                     <p style="font-size: 12px; color: var(--color-text-secondary); margin-top: 2px;">
                         Tentukan target kuota tim, keahlian yang dicari, dan kriteria kecocokan.
@@ -376,7 +376,7 @@
                 </div>
 
                 <!-- ========================================================
-                     PENGATURAN REKOMENDASI ANGGOTA (METODE SPK SAW)
+                     PENGATURAN REKOMENDASI ANGGOTA
                      ======================================================== -->
                 <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; margin-top: 4px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
@@ -406,7 +406,7 @@
                             @foreach(\App\Services\SawCalculationService::PRESETS as $presetName => $presetInfo)
                                 <option value="{{ $presetName }}">{{ $presetName }} — {{ $presetInfo['desc'] }}</option>
                             @endforeach
-                            <option value="Custom">Custom — Atur bobot 5 kriteria SPK SAW secara manual.</option>
+                            <option value="Custom">Custom — Atur bobot 5 kriteria secara manual.</option>
                         </select>
 
                         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
@@ -448,7 +448,7 @@
                                 @endif
                             </div>
                             <p style="font-size: 10.5px; color: #64748B; margin: 0; line-height: 1.35;">
-                                Atur bobot 5 kriteria SPK SAW secara manual dengan slider.
+                                Atur bobot 5 kriteria secara manual dengan slider.
                             </p>
                         </div>
                     </div>
@@ -553,7 +553,7 @@
                     </div>
                     <div>
                         <h3 style="font-size: 16.5px; font-weight: 800; color: var(--color-text-primary);">
-                            Rincian Perhitungan Matematis SPK SAW
+                            Rincian Perhitungan Matematis Rekomendasi
                         </h3>
                         <p style="font-size: 12px; color: var(--color-text-secondary); margin-top: 2px;">
                             Kandidat: <strong>{{ $candStudent->name }}</strong> • Proyek: <strong>{{ $sawProject->title ?? 'Proyek' }}</strong>
@@ -1332,7 +1332,7 @@
                         <span style="color: var(--color-primary);">{{ $comp->registered_teams }}/{{ $comp->target_teams }} Tim</span>
                     </div>
                     <div style="font-size: 11.5px; color: var(--color-text-muted);">
-                        Delegasi resmi difasilitasi oleh Koordinator PJBL Kampus.
+                        Delegasi resmi difasilitasi oleh Koordinator Kampus.
                     </div>
                 </div>
 

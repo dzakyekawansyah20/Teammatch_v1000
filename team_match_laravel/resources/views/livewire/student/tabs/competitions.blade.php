@@ -9,7 +9,7 @@
             Katalog Kompetisi & Perlombaan Mahasiswa
         </h1>
         <p style="font-size: 13.5px; color: var(--color-text-secondary); margin-top: 2px;">
-            Jajaki kompetisi akademik, hackathon, dan inovasi teknologi tingkat nasional & internasional untuk portofolio PJBL
+            Jajaki kompetisi akademik, hackathon, dan inovasi teknologi tingkat nasional & internasional untuk portofolio prestasi
         </p>
     </div>
 

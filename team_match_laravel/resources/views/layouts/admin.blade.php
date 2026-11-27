@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title ?? 'Portal Tata Kelola Ekosistem PJBL - Administrator' }}</title>
+    <title>{{ $title ?? 'Portal Tata Kelola - Administrator' }}</title>
     
     <!-- Inter Font -->
     <link rel="icon" type="image/png" href="{{ asset('logon.png') }}">

@@ -147,7 +147,7 @@ export const DashboardView: React.FC = () => {
                 {pendingPortfoliosCount} Portofolio Mahasiswa Menunggu Verifikasi Dosen
               </h4>
               <p style={{ fontSize: '12px', color: '#B45309', margin: '2px 0 0' }}>
-                Mahasiswa telah mengunggah sertifikat/karya baru yang memerlukan validasi resmi untuk skor SPK SAW.
+                Mahasiswa telah mengunggah sertifikat/karya baru yang memerlukan validasi resmi untuk skor rekomendasi.
               </p>
             </div>
           </div>
@@ -174,7 +174,7 @@ export const DashboardView: React.FC = () => {
       <div style={{ marginBottom: '4px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-primary)', fontWeight: 700, fontSize: '13px', marginBottom: '4px' }}>
           <Sparkles size={16} />
-          <span>Portal Tata Kelola & SPK Rekomendasi Ekosistem PJBL</span>
+          <span>Portal Tata Kelola</span>
         </div>
         <h1
           style={{
@@ -185,11 +185,11 @@ export const DashboardView: React.FC = () => {
             lineHeight: 1.25,
           }}
         >
-          Selamat Datang, Koordinator PJBL<br />
+          Selamat Datang, Koordinator<br />
           Kelola <span style={{ color: 'var(--color-primary)' }}>Ekosistem Tim & Validasi Proyek</span>
         </h1>
         <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-          Semester Ganjil 2026/2027 • Pemantauan Kolaborasi Mahasiswa, Moderasi Proposal & Rekomendasi SPK SAW
+          Semester Ganjil 2026/2027 • Pemantauan Kolaborasi Mahasiswa, Moderasi Proposal & Rekomendasi
         </p>
       </div>
 
@@ -487,7 +487,7 @@ export const DashboardView: React.FC = () => {
         <div className="tm-card tm-card-interactive tm-card-blue-stroke" style={{ padding: '20px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
             <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)' }}>
-              Total Proyek PJBL
+              Total Proyek
             </span>
             <div
               style={{
@@ -740,7 +740,7 @@ export const DashboardView: React.FC = () => {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-primary)' }}>
                         <FolderKanban size={24} />
-                        <span style={{ fontSize: '13px', fontWeight: 800 }}>Proposal Proyek PJBL</span>
+                        <span style={{ fontSize: '13px', fontWeight: 800 }}>Proposal Proyek</span>
                       </div>
                       <span className={`badge ${isPending ? 'badge-warning' : 'badge-danger'}`} style={{ fontSize: '11px' }}>
                         {isPending ? 'Menunggu Approval' : 'Kekurangan Anggota'}
@@ -907,7 +907,7 @@ export const DashboardView: React.FC = () => {
               </span>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-              Daftar mahasiswa yang belum memiliki kelompok PJBL dan siap diintervensi oleh koordinator
+              Daftar mahasiswa yang belum memiliki kelompok dan siap diintervensi oleh koordinator
             </p>
           </div>
 
@@ -937,7 +937,7 @@ export const DashboardView: React.FC = () => {
               Semua Mahasiswa Telah Terdistribusi
             </h4>
             <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-              Seluruh mahasiswa aktif telah tergabung dalam kelompok proyek PJBL semester ini.
+              Seluruh mahasiswa aktif telah tergabung dalam kelompok proyek semester ini.
             </p>
           </div>
         ) : (
@@ -1185,7 +1185,7 @@ export const DashboardView: React.FC = () => {
                 Distribusi Tim per Program Studi
               </h3>
               <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                Persentase sebaran inisiasi proyek PJBL
+                Persentase sebaran inisiasi proyek
               </p>
             </div>
             <div style={{ width: '38px', height: '38px', borderRadius: '12px', backgroundColor: 'var(--color-primary-pale)', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1231,7 +1231,7 @@ export const DashboardView: React.FC = () => {
               </p>
             </div>
             <span className="badge badge-primary" style={{ fontSize: '11px', padding: '4px 10px' }}>
-              SPK SAW Radar
+              Radar Rekomendasi
             </span>
           </div>
 
